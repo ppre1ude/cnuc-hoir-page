@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventCalendar } from "./EventCalendar";
+import styles from "./EventCalendar.module.css";
 import { renderWithSession, sessionFixture } from "../../test/session";
 
 const ob = sessionFixture({ memberType: "OB" });
@@ -128,10 +129,12 @@ describe("일정 중심 단원 화면", () => {
     renderWithSession(<EventCalendar />, ob);
     const unread = await screen.findByRole("link", { name: /공연 안내/ });
     expect(within(unread).getByText(/읽지 않음/).className).toContain("srOnly");
-    expect(unread.className).toContain("unread");
+    expect(unread).toHaveClass(styles.unread);
+    expect(unread).not.toHaveClass(styles.read);
     expect(within(unread).getByText("응답 필요").className).toContain("attention");
     const read = screen.getByRole("link", { name: /지난 안내/ });
-    expect(read.className).toContain("read");
+    expect(read).toHaveClass(styles.read);
+    expect(read).not.toHaveClass(styles.unread);
     expect(within(read).queryByText("참석")).toBeNull();
   });
 

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoticeList } from "./NoticeList";
+import styles from "./NoticeList.module.css";
 import { renderWithSession } from "../../test/session";
 import { nav } from "../../test/navigation";
 
@@ -48,12 +49,16 @@ describe("공지 목록", () => {
     renderWithSession(<NoticeList />);
     const unread = await screen.findByRole("button", { name: "새 공지" });
     expect(unread).toHaveAccessibleDescription("읽지 않음");
-    expect(unread.closest("article")!.className).toContain("unread");
-    expect(screen.getByRole("button", { name: "지난 공지" }).closest("article")!.className).toContain("read");
+    expect(unread.closest("article")).toHaveClass(styles.unread);
+    expect(unread.closest("article")).not.toHaveClass(styles.read);
+    const read = screen.getByRole("button", { name: "지난 공지" }).closest("article");
+    expect(read).toHaveClass(styles.read);
+    expect(read).not.toHaveClass(styles.unread);
     fireEvent.click(screen.getByRole("button", { name: "지난 공지" }));
     expect(markNoticeRead).not.toHaveBeenCalled();
     fireEvent.click(unread);
-    await waitFor(() => expect(unread.closest("article")!.className).not.toContain("unread"));
+    await waitFor(() => expect(unread.closest("article")).not.toHaveClass(styles.unread));
+    expect(unread.closest("article")).toHaveClass(styles.read);
     expect(markNoticeRead).toHaveBeenCalledTimes(1);
     expect(markNoticeRead).toHaveBeenCalledWith(5);
     expect(unread).not.toHaveAccessibleDescription("읽지 않음");
