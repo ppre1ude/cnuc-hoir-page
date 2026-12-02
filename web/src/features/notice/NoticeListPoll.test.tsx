@@ -22,15 +22,15 @@ describe("공지 목록 투표 미리보기", () => {
     api.getNoticePoll.mockResolvedValue(poll);
   });
 
-  it("투표가 있는 공지에만 미참여·본인 선택·마감 상태를 표시한다", async () => {
+  it("투표가 있는 공지에만 응답 필요·본인 선택·마감 상태를 표시한다", async () => {
     api.getNotices.mockResolvedValue({ items: [notice,
       { ...notice, id: 2, title: "참여한 조사", poll: { ...poll, myChoice: 2 } },
       { ...notice, id: 3, title: "끝난 조사", poll: { ...poll, closed: true, myChoice: 1 } },
       { ...notice, id: 4, title: "일반 공지", poll: null }], page: 0, size: 20, total: 4 });
     renderWithSession(<NoticeList />);
     const trigger = await screen.findByRole("button", { name: "연습 참여 조사" });
-    expect(trigger).toHaveAccessibleDescription("미참여");
-    expect(screen.getByText("미참여").className).toContain("neutral");
+    expect(trigger).toHaveAccessibleDescription("응답 필요");
+    expect(screen.getByText("응답 필요").className).toContain("attention");
     expect(screen.getByRole("button", { name: "참여한 조사" })).toHaveAccessibleDescription("불참");
     expect(screen.getByText("불참").className).toContain("positive");
     expect(screen.getByText("마감 · 참석").className).toContain("neutral");
@@ -45,7 +45,7 @@ describe("공지 목록 투표 미리보기", () => {
     const trigger = await screen.findByRole("button", { name: "연습 참여 조사" });
     fireEvent.click(trigger);
     fireEvent.click(await screen.findByRole("radio", { name: /^참석/ }));
-    expect(trigger).toHaveAccessibleDescription("미참여");
+    expect(trigger).toHaveAccessibleDescription("응답 필요");
     fireEvent.click(screen.getByRole("button", { name: "투표하기" }));
     await waitFor(() => expect(trigger).toHaveAccessibleDescription("참석"));
     // 목록은 서버 응답 직후 바뀌지만 저장 작업은 조금 뒤에 끝나므로, 끝난 뒤에 눌러야 다음 선택이 무시되지 않습니다.
@@ -68,7 +68,7 @@ describe("공지 목록 투표 미리보기", () => {
     fireEvent.click(await screen.findByRole("radio", { name: /^참석/ }));
     fireEvent.click(screen.getByRole("button", { name: "투표하기" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("투표를 저장하지 못했습니다.");
-    expect(trigger).toHaveAccessibleDescription("미참여");
+    expect(trigger).toHaveAccessibleDescription("응답 필요");
     // 오류 문구는 저장 작업이 끝나기 전에 먼저 그려지므로, 버튼 이름이 돌아올 때까지 기다립니다.
     await waitFor(() => expect(screen.getByRole("button", { name: "투표하기" })).toBeEnabled());
   });
@@ -90,5 +90,15 @@ describe("공지 목록 투표 미리보기", () => {
     expect(screen.getByText("참석").className).toContain("positive");
     await act(async () => { vi.advanceTimersByTime(1001); });
     expect(screen.getByText("마감 · 참석").className).toContain("neutral");
+  });
+
+  it("마감 전 투표만 보여 줄 때는 마감 시각이 지나면 배지를 지운다", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-10-01T00:00:00Z"));
+    render(<NoticePollPreview id="open-only" poll={{ ...poll, closesAt: "2026-10-01T00:00:01Z" }} openOnly />);
+    expect(screen.getByText("응답 필요")).toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(1001); });
+    expect(screen.queryByText("응답 필요")).toBeNull();
+    expect(screen.queryByText("마감")).toBeNull();
   });
 });

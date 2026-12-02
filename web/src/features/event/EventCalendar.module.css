@@ -103,6 +103,11 @@
 .noticeItem:hover, .attendanceRow:hover { background: var(--color-selected); }
 .noticeItem > span:first-child, .attendanceRow > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .noticeItem > span:last-child { color: var(--color-primary); flex: none; }
+.noticeItem > span:first-child { flex: 1; }
+/* 공지 화면과 같은 구분입니다. 안 읽은 공지는 굵게 점을 찍고, 읽은 공지는 가는 회색으로 둡니다. */
+.noticeItem.unread > span:first-child { font-weight: var(--weight-heading); }
+.noticeItem.read > span:first-child { color: var(--color-muted); }
+.unreadDot { display: inline-block; width: var(--space-2); height: var(--space-2); margin-right: var(--space-2); border-radius: 50%; background: var(--color-brand); vertical-align: 0.15em; }
 .attendanceRow > span:last-child { flex: none; }
 .empty { margin: var(--space-4) 0; color: var(--color-muted); }
 /* 빈 날 안내는 상세 칸 가운데에 두고, 다음 일정 바로가기로 할 일을 이어 줍니다. */

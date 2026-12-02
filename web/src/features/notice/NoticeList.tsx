@@ -5,7 +5,7 @@ import ui from "../../components/ui/ui.module.css";
 
 import { useCallback, useEffect, useState } from "react";
 import { usePageParam } from "../../lib/pageParam";
-import { getNotice, getNotices, type Notice, type NoticePage, type PollView } from "./notices";
+import { getNotice, getNotices, markNoticeRead, type Notice, type NoticePage, type PollView } from "./notices";
 import { NoticePoll } from "./NoticePoll";
 import { NoticePollPreview } from "./NoticePollPreview";
 import styles from "./NoticeList.module.css";
@@ -79,6 +79,17 @@ export function NoticeList({ initialNoticeId = null }: { initialNoticeId?: numbe
   }
 
   const visibleNotice = listed ?? (standalone?.id === selectedId ? standalone : null);
+  // 펼친 공지가 아직 안 읽은 것이면 읽음으로 남기고, 목록의 표시도 바로 바꿉니다. 실패해도 본문을 보는 데는 지장이 없어 조용히 넘깁니다.
+  const readTarget = visibleNotice?.read === false ? visibleNotice.id : null;
+  useEffect(() => {
+    if (readTarget === null) return;
+    markNoticeRead(readTarget).then(() => {
+      const done = (notice: Notice) => notice.id === readTarget ? { ...notice, read: true } : notice;
+      setData((current) => current && { ...current, items: current.items.map(done) });
+      setStandalone((current) => current && done(current));
+    }).catch(() => {});
+  }, [readTarget]);
+
   function detail() {
     return <section aria-label="공지 본문" className={styles.detail}>
       {detailError ? <><Feedback tone="error">{detailError}</Feedback><Button variant="secondary" onClick={() => { setDetailError(""); setDetailRetry((value) => value + 1); }}>다시 시도</Button></>
@@ -96,19 +107,25 @@ export function NoticeList({ initialNoticeId = null }: { initialNoticeId?: numbe
       <Section title={visibleNotice?.title ?? "선택한 공지"}>{detail()}</Section>
     </Panel>}
     <List>{!visibleData && !listError && <SkeletonRows count={5} label="공지를 불러오는 중입니다." />}
-      {visibleData?.items.map((notice) => <Row as="article" key={notice.id} className={`${styles.row} ${selectedId === notice.id ? styles.expanded : ""}`}>
+      {visibleData?.items.map((notice) => {
+        const unread = notice.read === false;
+        const described = [unread && `notice-unread-${notice.id}`, notice.poll && `notice-poll-status-${notice.id}`].filter(Boolean).join(" ");
+        return <Row as="article" key={notice.id} className={[styles.row, unread ? styles.unread : notice.read ? styles.read : "",
+        selectedId === notice.id ? styles.expanded : ""].join(" ")}>
       <h2><Button variant="unstyled" id={`notice-trigger-${notice.id}`} aria-expanded={selectedId === notice.id}
-        aria-controls={`notice-body-${notice.id}`} aria-describedby={notice.poll ? `notice-poll-status-${notice.id}` : undefined} onClick={() => open(notice.id)}>
-        <span>{notice.title}</span><span className={styles.chevron} aria-hidden="true">{selectedId === notice.id ? "−" : "+"}</span>
+        aria-controls={`notice-body-${notice.id}`} aria-describedby={described || undefined} onClick={() => open(notice.id)}>
+        <span>{unread && <span className={styles.dot} aria-hidden="true" />}{notice.title}</span><span className={styles.chevron} aria-hidden="true">{selectedId === notice.id ? "−" : "+"}</span>
       </Button></h2>
       <div className={styles.rowMeta}>
+        {unread && <span id={`notice-unread-${notice.id}`} className={ui.srOnly}>읽지 않음</span>}
         {notice.poll && <NoticePollPreview id={`notice-poll-status-${notice.id}`} poll={notice.poll} />}
         <p className={styles.meta}>{notice.author}{notice.publishedAt && <> · <time dateTime={notice.publishedAt}>{dateTime(notice.publishedAt)}</time></>}</p>
       </div>
       <div id={`notice-body-${notice.id}`} hidden={selectedId !== notice.id}>
         {selectedId === notice.id && detail()}
       </div>
-    </Row>)}</List>
+    </Row>;
+      })}</List>
     {visibleData && <Pagination label="공지 목록 페이지" page={page} size={visibleData.size} total={visibleData.total} onChange={changePage} />}
   </main>;
 }

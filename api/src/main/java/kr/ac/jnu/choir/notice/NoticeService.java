@@ -1,12 +1,20 @@
 package kr.ac.jnu.choir.notice;
 
 import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import kr.ac.jnu.choir.common.ApiException;
 import kr.ac.jnu.choir.member.Member;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,11 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class NoticeService {
     private final NoticeRepository notices;
     private final NoticePollService polls;
+    private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
 
-    public NoticeService(NoticeRepository notices, NoticePollService polls, Clock clock) {
+    public NoticeService(NoticeRepository notices, NoticePollService polls, JdbcTemplate jdbc, Clock clock) {
         this.notices = notices;
         this.polls = polls;
+        this.jdbc = new NamedParameterJdbcTemplate(jdbc);
         this.clock = clock;
     }
 
@@ -64,6 +74,22 @@ public class NoticeService {
         notice.update(title, body, published, clock);
         if (poll != null) polls.create(id, poll);
         return notice;
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> readIds(List<Long> noticeIds, long memberId) {
+        if (noticeIds.isEmpty()) return Set.of();
+        return new HashSet<>(jdbc.queryForList("SELECT notice_id FROM notice_read "
+                + "WHERE member_id = :memberId AND notice_id IN (:noticeIds)",
+                Map.of("memberId", memberId, "noticeIds", noticeIds), Long.class));
+    }
+
+    @Transactional
+    public void markRead(long id, long memberId) {
+        get(id, false);
+        jdbc.update("INSERT INTO notice_read (notice_id, member_id, read_at) VALUES (:id, :memberId, :now) "
+                + "ON CONFLICT DO NOTHING", Map.of("id", id, "memberId", memberId,
+                "now", LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)));
     }
 
     private ApiException missing() {

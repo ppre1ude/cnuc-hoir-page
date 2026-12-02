@@ -11,6 +11,8 @@ export type Notice = {
   updatedAt: string;
   publishedAt: string | null;
   poll?: PollSummary | null;
+  // 단원 목록과 상세에만 옵니다. 운영진 화면에서는 비어 있습니다.
+  read?: boolean | null;
 };
 
 export type NoticePage = { items: Notice[]; page: number; size: number; total: number };
@@ -44,6 +46,10 @@ export function getNotices(page = 0): Promise<NoticePage> {
 
 export function getNotice(id: number): Promise<Notice> {
   return apiRequest<Notice>(`/notices/${id}`);
+}
+
+export function markNoticeRead(id: number): Promise<void> {
+  return apiRequest<void>(`/notices/${id}/read`, { method: "PUT" });
 }
 
 export function getAdminNotices(page = 0): Promise<NoticePage> {

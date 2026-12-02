@@ -39,15 +39,24 @@ public class NoticeController {
             @RequestParam(defaultValue = "20") int size) {
         var member = sessions.requireApproved(request);
         var result = notices.list(page, size, false);
-        var summaries = polls.memberSummaries(result.getContent().stream().map(Notice::getId).toList(), member.getId());
+        var ids = result.getContent().stream().map(Notice::getId).toList();
+        var summaries = polls.memberSummaries(ids, member.getId());
+        var read = notices.readIds(ids, member.getId());
         return new NoticePage(result.getContent().stream()
-                .map(notice -> item(notice, summaries.get(notice.getId()))).toList(), page, size, result.getTotalElements());
+                .map(notice -> item(notice, summaries.get(notice.getId()), read.contains(notice.getId()))).toList(),
+                page, size, result.getTotalElements());
     }
 
     @GetMapping("/notices/{id}")
     public NoticeItem get(HttpServletRequest request, @PathVariable long id) {
-        sessions.requireApproved(request);
-        return item(notices.get(id, false));
+        var member = sessions.requireApproved(request);
+        return item(notices.get(id, false), null, notices.readIds(List.of(id), member.getId()).contains(id));
+    }
+
+    @PutMapping("/notices/{id}/read")
+    public ResponseEntity<Void> markRead(HttpServletRequest request, @PathVariable long id) {
+        notices.markRead(id, sessions.requireApproved(request).getId());
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/admin/notices")
@@ -81,12 +90,13 @@ public class NoticeController {
     }
 
     private NoticeItem item(Notice notice) {
-        return item(notice, null);
+        return item(notice, null, null);
     }
 
-    private NoticeItem item(Notice notice, NoticePollService.PollSummary summary) {
+    // read는 단원 응답에만 채웁니다. 운영진 화면에는 본인의 읽음 여부가 필요 없어 null로 둡니다.
+    private NoticeItem item(Notice notice, NoticePollService.PollSummary summary, Boolean read) {
         return new NoticeItem(notice.getId(), notice.getTitle(), notice.getBody(), notice.getAuthor().getName(),
-                notice.isPublished(), notice.getCreatedAt(), notice.getUpdatedAt(), notice.getPublishedAt(), summary);
+                notice.isPublished(), notice.getCreatedAt(), notice.getUpdatedAt(), notice.getPublishedAt(), summary, read);
     }
 
     private NoticePollService.PollInput poll(PollInput input) {
@@ -101,6 +111,6 @@ public class NoticeController {
             @NotBlank @Size(max = 80) String firstOption,
             @NotBlank @Size(max = 80) String secondOption, @NotNull Instant closesAt) {}
     public record NoticeItem(Long id, String title, String body, String author, boolean published,
-            Instant createdAt, Instant updatedAt, Instant publishedAt, NoticePollService.PollSummary poll) {}
+            Instant createdAt, Instant updatedAt, Instant publishedAt, NoticePollService.PollSummary poll, Boolean read) {}
     public record NoticePage(List<NoticeItem> items, int page, int size, long total) {}
 }

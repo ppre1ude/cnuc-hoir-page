@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventCalendar } from "./EventCalendar";
+import styles from "./EventCalendar.module.css";
 import { renderWithSession, sessionFixture } from "../../test/session";
 
 const ob = sessionFixture({ memberType: "OB" });
@@ -117,6 +118,24 @@ describe("일정 중심 단원 화면", () => {
     expect(screen.getByRole("button", { name: /27일/ })).toHaveAttribute("aria-current", "date");
     expect(screen.getByRole("button", { name: /27일/ })).toHaveAttribute("aria-pressed", "true");
     expect(await screen.findByRole("link", { name: "공연 안내" })).toHaveAttribute("href", "/notices?notice=9");
+  });
+
+  it("최근 공지에서 안 읽은 공지와 응답할 투표를 구분한다", async () => {
+    const poll = { firstOption: "참석", secondOption: "불참", closesAt: "2027-01-01T00:00:00Z", closed: false };
+    getNotices.mockResolvedValue({ items: [
+      { id: 9, title: "공연 안내", read: false, poll: { ...poll, myChoice: null } },
+      { id: 8, title: "지난 안내", read: true, poll: { ...poll, myChoice: 1 } },
+    ], page: 0, size: 20, total: 2 });
+    renderWithSession(<EventCalendar />, ob);
+    const unread = await screen.findByRole("link", { name: /공연 안내/ });
+    expect(within(unread).getByText(/읽지 않음/).className).toContain("srOnly");
+    expect(unread).toHaveClass(styles.unread);
+    expect(unread).not.toHaveClass(styles.read);
+    expect(within(unread).getByText("응답 필요").className).toContain("attention");
+    const read = screen.getByRole("link", { name: /지난 안내/ });
+    expect(read).toHaveClass(styles.read);
+    expect(read).not.toHaveClass(styles.unread);
+    expect(within(read).queryByText("참석")).toBeNull();
   });
 
   it("자료 링크는 자료실로 옮겨 홈 제목 옆에 두지 않는다", () => {
