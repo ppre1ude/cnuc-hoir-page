@@ -91,4 +91,14 @@ describe("공지 목록 투표 미리보기", () => {
     await act(async () => { vi.advanceTimersByTime(1001); });
     expect(screen.getByText("마감 · 참석").className).toContain("neutral");
   });
+
+  it("마감 전 투표만 보여 줄 때는 마감 시각이 지나면 배지를 지운다", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-10-01T00:00:00Z"));
+    render(<NoticePollPreview id="open-only" poll={{ ...poll, closesAt: "2026-10-01T00:00:01Z" }} openOnly />);
+    expect(screen.getByText("응답 필요")).toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(1001); });
+    expect(screen.queryByText("응답 필요")).toBeNull();
+    expect(screen.queryByText("마감")).toBeNull();
+  });
 });

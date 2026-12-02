@@ -401,7 +401,7 @@ export function EventCalendar() {
           className={`${styles.noticeItem} ${notice.read === false ? styles.unread : notice.read ? styles.read : ""}`}>
           <span>{notice.read === false && <><span className={styles.unreadDot} aria-hidden="true" /><span className={ui.srOnly}>읽지 않음, </span></>}{notice.title}</span>
           {/* 홈에서는 아직 응답하지 않은 투표만 알립니다. 응답했거나 마감된 투표는 공지 화면에서 봅니다. */}
-          {notice.poll && notice.poll.myChoice === null && !notice.poll.closed && <NoticePollPreview id={`home-notice-poll-${notice.id}`} poll={notice.poll} />}
+          {notice.poll && notice.poll.myChoice === null && !notice.poll.closed && <NoticePollPreview id={`home-notice-poll-${notice.id}`} poll={notice.poll} openOnly />}
           <span aria-hidden="true">→</span></Link>)}
       </section>
       <section aria-label="내 출석 요약" className={`${styles.card} ${styles.attendance}`}>
