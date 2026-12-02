@@ -6,7 +6,9 @@ import { nav } from "../../test/navigation";
 
 const getNotices = vi.fn();
 const getNotice = vi.fn();
-vi.mock("./notices", () => ({ getNotices: (page: number) => getNotices(page), getNotice: (id: number) => getNotice(id) }));
+const markNoticeRead = vi.fn();
+vi.mock("./notices", () => ({ getNotices: (page: number) => getNotices(page), getNotice: (id: number) => getNotice(id),
+  markNoticeRead: (id: number) => markNoticeRead(id) }));
 vi.mock("./NoticePoll", () => ({ NoticePoll: () => <div>공지 투표</div> }));
 vi.mock("next/navigation", () => import("../../test/navigation"));
 
@@ -15,6 +17,7 @@ describe("공지 목록", () => {
   beforeEach(() => {
     getNotices.mockReset();
     getNotice.mockReset();
+    markNoticeRead.mockReset().mockResolvedValue(undefined);
     window.history.replaceState(null, "", "/notices");
     nav.reset();
     Element.prototype.scrollIntoView = vi.fn();
@@ -35,6 +38,25 @@ describe("공지 목록", () => {
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
     expect(trigger).toHaveFocus();
     expect(screen.queryByText("조사 본문")).not.toBeInTheDocument();
+  });
+
+  it("안 읽은 공지는 굵게 표시하고, 펼치면 읽음으로 남겨 흐리게 바꾼다", async () => {
+    getNotices.mockResolvedValue({ items: [
+      { id: 5, title: "새 공지", body: "새 본문", author: "운영진", read: false },
+      { id: 6, title: "지난 공지", body: "지난 본문", author: "운영진", read: true },
+    ], page: 0, size: 20, total: 2 });
+    renderWithSession(<NoticeList />);
+    const unread = await screen.findByRole("button", { name: "새 공지" });
+    expect(unread).toHaveAccessibleDescription("읽지 않음");
+    expect(unread.closest("article")!.className).toContain("unread");
+    expect(screen.getByRole("button", { name: "지난 공지" }).closest("article")!.className).toContain("read");
+    fireEvent.click(screen.getByRole("button", { name: "지난 공지" }));
+    expect(markNoticeRead).not.toHaveBeenCalled();
+    fireEvent.click(unread);
+    await waitFor(() => expect(unread.closest("article")!.className).not.toContain("unread"));
+    expect(markNoticeRead).toHaveBeenCalledTimes(1);
+    expect(markNoticeRead).toHaveBeenCalledWith(5);
+    expect(unread).not.toHaveAccessibleDescription("읽지 않음");
   });
 
   it("공지 본문의 주소를 새 탭 링크로 연다", async () => {

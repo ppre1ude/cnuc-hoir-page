@@ -8,12 +8,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "../auth/SessionProvider";
 import { getNotices, type Notice } from "../notice/notices";
+import { NoticePollPreview } from "../notice/NoticePollPreview";
 import { type ChoirEvent, type EventRsvpChoice, getEvents, getMyEventRsvps, isEventTarget, kindShortLabel, monthBounds,
   type MyEventRsvp, rsvpChip, type ScheduleKind, seoulDateKey, seoulTime } from "./events";
 import { EventDetail } from "./EventDetail";
 import { EventKindIcon, eventKind } from "./EventKind";
 import { EventRsvp } from "./EventRsvp";
 import { attendanceDate, attendanceTone, getEventAttendance, getMyAttendance, memberAttendanceLabel, type AttendanceState } from "../attendance/attendance";
+import ui from "../../components/ui/ui.module.css";
 import styles from "./EventCalendar.module.css";
 
 function moveMonth(month: string, offset: number) {
@@ -395,7 +397,12 @@ export function EventCalendar() {
         {noticeError && <Feedback tone="error">{noticeError} <Button variant="secondary" type="button" onClick={() => { setNoticeError(""); setNoticesLoaded(false); setNoticeRetry(noticeRetry + 1); }}>다시 시도</Button></Feedback>}
         {!noticeError && !noticesLoaded && <SkeletonRows count={3} label="공지를 불러오는 중입니다." />}
         {!noticeError && noticesLoaded && notices.length === 0 && <p>게시된 공지가 없습니다.</p>}
-        {!noticeError && notices.map((notice) => <Link key={notice.id} href={`/notices?notice=${notice.id}`} className={styles.noticeItem}><span>{notice.title}</span><span aria-hidden="true">→</span></Link>)}
+        {!noticeError && notices.map((notice) => <Link key={notice.id} href={`/notices?notice=${notice.id}`}
+          className={`${styles.noticeItem} ${notice.read === false ? styles.unread : notice.read ? styles.read : ""}`}>
+          <span>{notice.read === false && <><span className={styles.unreadDot} aria-hidden="true" /><span className={ui.srOnly}>읽지 않음, </span></>}{notice.title}</span>
+          {/* 홈에서는 아직 응답하지 않은 투표만 알립니다. 응답했거나 마감된 투표는 공지 화면에서 봅니다. */}
+          {notice.poll && notice.poll.myChoice === null && !notice.poll.closed && <NoticePollPreview id={`home-notice-poll-${notice.id}`} poll={notice.poll} />}
+          <span aria-hidden="true">→</span></Link>)}
       </section>
       <section aria-label="내 출석 요약" className={`${styles.card} ${styles.attendance}`}>
         <div className={styles.sectionHeader}><h2>내 출석</h2><Link href="/attendance">전체 보기 <span aria-hidden="true">→</span></Link></div>

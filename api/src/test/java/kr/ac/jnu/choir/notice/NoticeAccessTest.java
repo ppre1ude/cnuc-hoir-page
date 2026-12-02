@@ -115,6 +115,25 @@ class NoticeAccessTest {
         assertThat(second).contains("이전", "\"page\":1").doesNotContain("최근");
     }
 
+    @Test void readStateIsPerMember() throws Exception {
+        Member admin = member("APPROVED", true);
+        Member reader = member("APPROVED", false);
+        Member other = member("APPROVED", false);
+        long published = create(admin, "읽을 공지", true);
+        long draft = create(admin, "초안", false);
+        MockHttpSession session = session(reader);
+        assertThat(mvc.perform(get("/api/v1/notices").session(session)).andReturn().getResponse().getContentAsString()).contains("\"read\":false");
+        for (int i = 0; i < 2; i++) {
+            assertThat(mvc.perform(put("/api/v1/notices/" + published + "/read").session(session).header("X-CSRF-TOKEN", csrf(session)))
+                    .andReturn().getResponse().getStatus()).isEqualTo(204);
+        }
+        assertThat(mvc.perform(put("/api/v1/notices/" + draft + "/read").session(session).header("X-CSRF-TOKEN", csrf(session)))
+                .andReturn().getResponse().getStatus()).isEqualTo(404);
+        assertThat(mvc.perform(get("/api/v1/notices").session(session)).andReturn().getResponse().getContentAsString()).contains("\"read\":true");
+        assertThat(mvc.perform(get("/api/v1/notices/" + published).session(session)).andReturn().getResponse().getContentAsString()).contains("\"read\":true");
+        assertThat(mvc.perform(get("/api/v1/notices").session(session(other))).andReturn().getResponse().getContentAsString()).contains("\"read\":false");
+    }
+
     @Test void rejectsKoreanBodyBeyondSafeTextLimit() throws Exception {
         Member admin = member("APPROVED", true);
         MockHttpSession session = session(admin);
