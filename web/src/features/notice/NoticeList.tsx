@@ -8,6 +8,7 @@ import { usePageParam } from "../../lib/pageParam";
 import { getNotice, getNotices, markNoticeRead, type Notice, type NoticePage, type PollView } from "./notices";
 import { NoticePoll } from "./NoticePoll";
 import { NoticePollPreview } from "./NoticePollPreview";
+import { PushCard } from "../push/PushCard";
 import styles from "./NoticeList.module.css";
 
 function dateTime(value: string) {
@@ -101,6 +102,7 @@ export function NoticeList({ initialNoticeId = null }: { initialNoticeId?: numbe
 
   return <main id="member-content" tabIndex={-1} className={ui.readingPage}>
     <PageHeader title="공지" />
+    <PushCard />
     {listError && <><Feedback tone="error">{listError}</Feedback><Button variant="secondary" type="button" onClick={() => { setListError(""); setData(null); setRetry(retry + 1); }}>다시 시도</Button></>}
     {visibleData?.items.length === 0 && <p className={ui.muted}>게시된 공지가 없습니다.</p>}
     {visibleData && selectedId !== null && !isListed && <Panel className={styles.standalone}>
