@@ -44,7 +44,7 @@ describe("SandLanding", () => {
     const titles = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
     expect(titles).toEqual(["내 목소리를알아가고,", "나를발견하고,", "함께노래하며", "우리가 됩니다.", "우리가 걸어온 길", "함께 노래해요."]);
     // 꼬리표는 음악이 쌓이는 순서를 말합니다.
-    for (const eyebrow of ["01독창", "02성부", "03화음", "04합창", "05기록"]) expect(screen.getByText((_, el) => el?.textContent === eyebrow && el.tagName === "P")).toBeInTheDocument();
+    for (const eyebrow of ["01소리", "02음색", "03조율", "04울림", "05기록"]) expect(screen.getByText((_, el) => el?.textContent === eyebrow && el.tagName === "P")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "지휘자와 단원들이 무대에서 합창하는 모습" })).toBeInTheDocument();
   });
 
@@ -96,6 +96,15 @@ describe("SandLanding", () => {
   it("세로 배치 기준은 CSS와 엔진이 같다", () => {
     const css = readFileSync(resolve(process.cwd(), "src/features/onboarding/SandLanding.module.css"), "utf8");
     expect(css).toContain(`@media (scripting: none), ${STACKED_MEDIA} {`);
+  });
+
+  it("01~04는 그림 칸과 글이 한 묶음이고, 세로로 쌓일 때는 그림 칸을 숨긴다", () => {
+    const { container } = render(<SandLanding />);
+    expect(container.querySelectorAll('[data-scene] > [data-sand="figure"]:first-child')).toHaveLength(4);
+    const css = readFileSync(resolve(process.cwd(), "src/features/onboarding/SandLanding.module.css"), "utf8");
+    const stacked = css.slice(css.indexOf(`@media (scripting: none), ${STACKED_MEDIA} {`));
+    expect(stacked).toMatch(/\.landing \.figure[,\s{][^}]*display: none/);
+    expect(stacked).toContain(".landing .pair { display: block; }");
   });
 
   it("마지막 장면에서 머리글 지원하기를 숨기는 규칙은 데스크톱에만 건다", () => {

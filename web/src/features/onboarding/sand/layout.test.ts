@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { band, createWheelGesture, fitTargets, graphicColumn, sceneAt, sceneScrollOffset, stageSize, staffGap } from "./layout";
+import { band, createWheelGesture, fitTargets, sceneAt, sceneScrollOffset, stageSize, staffGap } from "./layout";
 
 describe("무대 배치", () => {
   it("760px 이하는 모바일로 보고 입자 수와 화면 배율을 정한다", () => {
@@ -9,26 +9,19 @@ describe("무대 배치", () => {
   });
 
   it("오선 간격은 그림 칸 너비를 따라 커져 어느 화면에서나 오선 비율이 같다", () => {
-    const wide = stageSize(2560, 1440, 1);
-    const pc = stageSize(1440, 900, 1);
-    expect(staffGap(pc)).toBeCloseTo(26, 0);
-    expect(staffGap(stageSize(390, 844, 1))).toBeCloseTo(18, 0);
-    expect(staffGap(wide)).toBeGreaterThan(staffGap(pc));
-    expect(graphicColumn(wide).width / staffGap(wide)).toBeCloseTo(graphicColumn(pc).width / staffGap(pc), 5);
+    expect(staffGap(540, false)).toBeCloseTo(26, 0);
+    expect(staffGap(336, true)).toBeCloseTo(18, 0);
+    expect(720 / staffGap(720, false)).toBeCloseTo(540 / staffGap(540, false), 5);
   });
 
   it("PC의 내용 띠는 가운데 최대 900px이고 좌우 140px 이상을 비운다", () => {
     expect(band(stageSize(1440, 900, 1))).toEqual({ left: 270, width: 900 });
     expect(band(stageSize(1000, 900, 1))).toEqual({ left: 140, width: 720 });
     expect(band(stageSize(2560, 1400, 1))).toEqual({ left: 680, width: 1200 });
-    // 그림은 띠의 40% 지점부터 끝까지입니다.
-    expect(graphicColumn(stageSize(1440, 900, 1))).toEqual({ left: 630, width: 540 });
   });
 
-  it("모바일은 좌우 8%를 비우고 그림도 띠 전체를 쓴다", () => {
-    const size = stageSize(400, 800, 1);
-    expect(band(size)).toEqual({ left: 32, width: 336 });
-    expect(graphicColumn(size)).toEqual(band(size));
+  it("모바일의 띠는 좌우 8%를 비운다", () => {
+    expect(band(stageSize(400, 800, 1))).toEqual({ left: 32, width: 336 });
   });
 });
 

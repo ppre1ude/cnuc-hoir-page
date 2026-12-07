@@ -26,12 +26,12 @@ const SCENES = [
   { name: "지원", label: "지원" },
 ];
 
-/** 01~04: 꼬리표는 음악이 쌓이는 순서, 제목은 사람이 변하는 순서, 본문은 그 사이를 풉니다. */
+/** 01~04: 꼬리표는 조율이 일어나는 순서를 소리에 관한 한 단어로, 제목은 사람이 변하는 순서, 본문은 들어오면 이렇게 된다는 어필입니다. */
 const VALUES: { eyebrow: string; title: ReactNode; body: string }[] = [
-  { eyebrow: "독창", title: <><strong>내 목소리</strong>를<br />알아가고,</>, body: "숨 쉬는 법부터 소리를 내는 법까지, 내 목소리가 어떤 결을 가졌는지 하나씩 알아갑니다." },
-  { eyebrow: "성부", title: <><strong>나</strong>를<br />발견하고,</>, body: "내 목소리가 머무는 자리를 찾는 일은 몰랐던 나를 만나는 일이기도 합니다." },
-  { eyebrow: "화음", title: <>함께<br />노래하며</>, body: "혼자서는 낼 수 없는 소리가 있습니다. 서로의 소리를 들으며 맞춰 가는 시간이 화음이 됩니다." },
-  { eyebrow: "합창", title: <strong>우리가 됩니다.</strong>, body: "같은 악보를 들고 같은 무대에 서는 순간, 여러 목소리가 하나의 노래가 됩니다." },
+  { eyebrow: "소리", title: <><strong>내 목소리</strong>를<br />알아가고,</>, body: "숨 쉬는 법부터 소리를 내는 법까지, 내 목소리가 어떤 결을 가졌는지 하나씩 알아갑니다." },
+  { eyebrow: "음색", title: <><strong>나</strong>를<br />발견하고,</>, body: "내 목소리가 머무는 자리를 찾는 일은 몰랐던 나를 만나는 일이기도 합니다." },
+  { eyebrow: "조율", title: <>함께<br />노래하며</>, body: "혼자서는 낼 수 없는 소리가 있습니다. 서로의 소리를 들으며 맞춰 가는 시간이 화음이 됩니다." },
+  { eyebrow: "울림", title: <strong>우리가 됩니다.</strong>, body: "같은 악보를 들고 같은 무대에 서는 순간, 여러 목소리가 하나의 노래가 됩니다." },
 ];
 
 /** 입자로 그릴 심벌. 원본 비율을 그대로 쓰고, 그릴 때는 줄인 이미지를 받습니다. */
@@ -85,16 +85,18 @@ export function SandLanding({ showConcert = false }: { showConcert?: boolean }) 
           넘겨 보기<i aria-hidden="true" />
         </button>
 
-        {/* 01~04 */}
+        {/* 01~04: 그림 칸과 글 칸 한 묶음. 엔진은 그림 칸의 자리를 읽어 그 안에 그립니다. */}
         {VALUES.map((value, i) => (
-          <section className={`${styles.scene} ${styles.copy}`} data-scene={i + 1} key={value.eyebrow} aria-labelledby={`landing-value-${i + 1}`}>
-            <p className={styles.eyebrow}>{pad(i + 1)}<span>{value.eyebrow}</span></p>
-            <h2 className={styles.title} id={`landing-value-${i + 1}`}>{value.title}</h2>
-            <p className={styles.body}>{value.body}</p>
+          <section className={`${styles.scene} ${styles.pair}`} data-scene={i + 1} key={value.eyebrow} aria-labelledby={`landing-value-${i + 1}`}>
+            <div className={styles.figure} data-sand="figure" aria-hidden="true" />
+            <div className={styles.copy}>
+              <p className={styles.eyebrow}>{pad(i + 1)}<span>{value.eyebrow}</span></p>
+              <h2 className={styles.title} id={`landing-value-${i + 1}`}>{value.title}</h2>
+              <p className={styles.body}>{value.body}</p>
+            </div>
           </section>
         ))}
-        {/* 사진 하나가 04의 오른쪽 자리와 05의 머리 자리를 오갑니다. 자리는 투명한 요소로 잡고 엔진이 사진을 옮깁니다. */}
-        <div className={styles.photoAnchor} data-sand="photo-anchor" aria-hidden="true"><i /></div>
+        {/* 사진 하나가 04의 그림 칸과 05의 머리 자리를 오갑니다. 엔진이 그 자리로 사진을 옮깁니다. */}
         <div className={styles.photo} data-sand="photo">
           <Image src={stagePhoto.src} alt={stagePhoto.alt} fill sizes="(max-width: 760px) 88vw, 900px" loading="eager" />
         </div>
