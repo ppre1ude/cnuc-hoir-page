@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import kr.ac.jnu.choir.common.ApiException;
 import kr.ac.jnu.choir.member.Member;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -24,12 +25,15 @@ public class NoticeService {
     private final NoticePollService polls;
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    public NoticeService(NoticeRepository notices, NoticePollService polls, JdbcTemplate jdbc, Clock clock) {
+    public NoticeService(NoticeRepository notices, NoticePollService polls, JdbcTemplate jdbc, Clock clock,
+            ApplicationEventPublisher events) {
         this.notices = notices;
         this.polls = polls;
         this.jdbc = new NamedParameterJdbcTemplate(jdbc);
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -59,6 +63,7 @@ public class NoticeService {
             NoticePollService.PollInput poll) {
         Notice notice = notices.saveAndFlush(new Notice(title, body, published, author, clock));
         if (poll != null) polls.create(notice.getId(), poll);
+        if (published) announce(notice);
         return notice;
     }
 
@@ -71,9 +76,16 @@ public class NoticeService {
     public Notice update(long id, String title, String body, boolean published,
             NoticePollService.PollInput poll) {
         Notice notice = notices.findById(id).orElseThrow(this::missing);
+        boolean wasPublished = notice.isPublished();
         notice.update(title, body, published, clock);
         if (poll != null) polls.create(id, poll);
+        if (published && !wasPublished) announce(notice);
         return notice;
+    }
+
+    // 알림은 저장이 끝난 뒤에 나갑니다. 저장이 실패해 되돌려지면 알림도 나가지 않습니다.
+    private void announce(Notice notice) {
+        events.publishEvent(new NoticePublished(notice.getId(), notice.getTitle(), notice.getBody()));
     }
 
     @Transactional(readOnly = true)

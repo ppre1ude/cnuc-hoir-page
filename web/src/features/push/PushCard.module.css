@@ -1,0 +1,7 @@
+/* 문장과 버튼을 한 줄에 놓고, 좁은 화면에서는 버튼이 아래로 내려갑니다. */
+.card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
+.text { display: flex; flex: 1 1 16rem; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.title { display: block; font-weight: var(--weight-heading); }
+/* 켜진 상태는 두 화면 맨 위에 늘 보이므로 제목과 문장을 한 줄로 줄입니다. */
+.compact .title { display: inline; }
+.steps { margin: 0; padding-left: var(--space-5); font-size: var(--text-label); line-height: 1.7; }

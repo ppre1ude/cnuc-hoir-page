@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useSession } from "../auth/SessionProvider";
 import { getNotices, type Notice } from "../notice/notices";
 import { NoticePollPreview } from "../notice/NoticePollPreview";
+import { PushCard } from "../push/PushCard";
 import { type ChoirEvent, type EventRsvpChoice, getEvents, getMyEventRsvps, isEventTarget, kindShortLabel, monthBounds,
   type MyEventRsvp, rsvpChip, type ScheduleKind, seoulDateKey, seoulTime } from "./events";
 import { EventDetail } from "./EventDetail";
@@ -256,6 +257,7 @@ export function EventCalendar() {
 
   return <main id="member-content" tabIndex={-1} className={styles.dashboard}>
     <PageHeader title="홈" className={styles.hero} />
+    <PushCard />
     {error && <div role="alert" className={styles.error}>{error} <Button variant="secondary" type="button" onClick={() => setRetry(retry + 1)}>다시 시도</Button></div>}
     {checkInEvents.map((event) => <section key={event.id} aria-label="지금 출석" className={styles.checkInBanner}>
       <p><strong>지금 출석할 수 있습니다</strong> <span>{event.title} {timeRange(event)}</span></p>

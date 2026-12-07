@@ -18,6 +18,8 @@ vi.mock("./events", async (importOriginal) => ({
   setEventRsvp: (...args: unknown[]) => setEventRsvp(...args),
 }));
 vi.mock("../notice/notices", () => ({ getNotices: (...args: unknown[]) => getNotices(...args) }));
+// 알림 카드는 따로 테스트합니다. 여기서는 그리지 않아 이 화면의 요청만 셉니다.
+vi.mock("../push/PushCard", () => ({ PushCard: () => <aside>알림 카드 자리</aside> }));
 vi.mock("../attendance/attendance", async (importOriginal) => ({
   ...await importOriginal<typeof import("../attendance/attendance")>(),
   getEventAttendance: (...args: unknown[]) => getEventAttendance(...args),
@@ -332,6 +334,13 @@ describe("일정 중심 단원 화면", () => {
     fireEvent.click(await within(list).findByRole("button", { name: /가을 공연/ }));
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
     vi.unstubAllGlobals();
+  });
+
+  it("공지 알림 카드를 제목 아래에 둔다", async () => {
+    renderWithSession(<EventCalendar />, ob);
+    const card = await screen.findByText("알림 카드 자리");
+    expect(screen.getByRole("heading", { level: 1, name: "홈" }).compareDocumentPosition(card))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("달을 바꾸면 행사만 다시 받고 세션은 다시 받지 않는다", async () => {

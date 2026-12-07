@@ -11,6 +11,8 @@ const markNoticeRead = vi.fn();
 vi.mock("./notices", () => ({ getNotices: (page: number) => getNotices(page), getNotice: (id: number) => getNotice(id),
   markNoticeRead: (id: number) => markNoticeRead(id) }));
 vi.mock("./NoticePoll", () => ({ NoticePoll: () => <div>공지 투표</div> }));
+// 알림 카드는 따로 테스트합니다.
+vi.mock("../push/PushCard", () => ({ PushCard: () => <aside>알림 카드 자리</aside> }));
 vi.mock("next/navigation", () => import("../../test/navigation"));
 
 describe("공지 목록", () => {
@@ -22,6 +24,14 @@ describe("공지 목록", () => {
     window.history.replaceState(null, "", "/notices");
     nav.reset();
     Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it("공지 알림 카드를 제목 아래에 둔다", async () => {
+    getNotices.mockResolvedValue({ items: [], page: 0, size: 20, total: 0 });
+    renderWithSession(<NoticeList />);
+    const card = await screen.findByText("알림 카드 자리");
+    expect(screen.getByRole("heading", { level: 1, name: "공지" }).compareDocumentPosition(card))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("제목 바로 아래 본문을 펼치고 닫으면 제목으로 초점을 돌린다", async () => {
