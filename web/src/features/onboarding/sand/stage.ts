@@ -503,13 +503,15 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, anchorBox, 
   const top = pick(root, "top");
   if (top) listen(top, "click", () => stepTo(0));
   // 마우스 근처의 모래는 밀려나고, 빈 곳을 누르면 충격파가 퍼집니다. 연달아 누르면 세집니다.
-  listen(stage, "mousemove", (event) => {
-    const e = event as MouseEvent;
+  // 터치는 손가락을 떼도 떠났다는 신호가 없어 누른 자리가 남으므로, 밀어내기는 진짜 마우스에만 반응합니다.
+  listen(stage, "pointermove", (event) => {
+    const e = event as PointerEvent;
+    if (e.pointerType !== "mouse") return;
     const rect = stage.getBoundingClientRect();
     mouse.x = e.clientX - rect.left;
     mouse.y = e.clientY - rect.top;
   });
-  listen(stage, "mouseleave", () => { mouse.x = -9999; mouse.y = -9999; });
+  listen(stage, "pointerleave", () => { mouse.x = -9999; mouse.y = -9999; });
   listen(stage, "click", (event) => {
     const e = event as MouseEvent;
     if ((e.target as Element | null)?.closest("a, button")) return;
@@ -543,6 +545,8 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, anchorBox, 
     }
     for (const layer of layers) layer.length = 0;
     for (let s = shocks.length - 1; s >= 0; s--) { shocks[s].r += 12; if (shocks[s].r > shocks[s].max) shocks.splice(s, 1); }
+    // 04에서 사진이 덮인 뒤에는 입자가 모두 사진 뒤에 있습니다. 밀어내면 사진 밖으로 삐져나오므로 그대로 둡니다.
+    const covered = scene === 4 && photoShown();
     for (const p of particles) {
       if (p.waiting && frame >= p.delay) { p.waiting = false; p.hx = p.nhx; p.hy = p.nhy; p.shade = p.nshade; p.target = p.next; }
       const tg = p.target;
@@ -553,8 +557,8 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, anchorBox, 
       const dx = p.x - mouse.x;
       const dy = p.y - mouse.y;
       const d2 = dx * dx + dy * dy;
-      if (d2 < 95 * 95 && d2 > 0) { const d = Math.sqrt(d2); const f = (1 - d / 95) ** 2 * 6; ax += dx / d * f; ay += dy / d * f; }
-      for (const shock of shocks) {
+      if (!covered && d2 < 95 * 95 && d2 > 0) { const d = Math.sqrt(d2); const f = (1 - d / 95) ** 2 * 6; ax += dx / d * f; ay += dy / d * f; }
+      if (!covered) for (const shock of shocks) {
         const sx = p.x - shock.x;
         const sy = p.y - shock.y;
         const sd = Math.sqrt(sx * sx + sy * sy);
