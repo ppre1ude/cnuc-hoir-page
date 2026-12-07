@@ -93,6 +93,20 @@ describe("enablePush", () => {
     expect(subscribe).toHaveBeenCalledTimes(1);
   });
 
+  // 서비스 워커가 끝내 켜지지 않으면 브라우저는 영원히 기다립니다. 버튼이 눌린 채 멈추지 않게 10초 뒤 실패로 끝냅니다.
+  test("gives up when the service worker never starts", async () => {
+    browser("granted");
+    vi.useFakeTimers();
+    try {
+      const failed = expect(push.enablePush(KEY)).rejects.toThrow();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await failed;
+      expect(subscribe).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("saves the device", async () => {
     browser("granted");
     becomeReady();

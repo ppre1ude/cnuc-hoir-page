@@ -63,7 +63,12 @@ export async function enablePush(publicKey: string): Promise<PushState> {
   if (permission !== "granted") return permission === "denied" ? "blocked" : "off";
   await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
   // 처음 방문에서는 등록 직후 서비스 워커가 아직 켜지지 않았습니다. 켜지기 전에 구독하면 브라우저가 거절합니다.
-  const registration = await navigator.serviceWorker.ready;
+  // 서비스 워커가 끝내 켜지지 않으면 ready는 영원히 기다립니다. 10초 뒤에는 실패로 끝내 버튼을 다시 쓸 수 있게 합니다.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const registration = await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("service worker did not start")), 10_000); }),
+  ]).finally(() => clearTimeout(timer));
   const current = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
   try {
     await save(current);
