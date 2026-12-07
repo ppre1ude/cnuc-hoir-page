@@ -44,7 +44,7 @@ describe("SandLanding", () => {
     const titles = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
     expect(titles).toEqual(["내 목소리를알아가고,", "나를발견하고,", "함께노래하며", "우리가 됩니다.", "우리가 걸어온 길", "함께 노래해요."]);
     // 꼬리표는 음악이 쌓이는 순서를 말합니다.
-    for (const eyebrow of ["01소리", "02음색", "03조율", "04울림", "05기록"]) expect(screen.getByText((_, el) => el?.textContent === eyebrow && el.tagName === "P")).toBeInTheDocument();
+    for (const eyebrow of ["01소리", "02발견", "03조율", "04울림", "05기록"]) expect(screen.getByText((_, el) => el?.textContent === eyebrow && el.tagName === "P")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "지휘자와 단원들이 무대에서 합창하는 모습" })).toBeInTheDocument();
   });
 
