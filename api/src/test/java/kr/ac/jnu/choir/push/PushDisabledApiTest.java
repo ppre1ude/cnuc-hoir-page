@@ -40,6 +40,10 @@ class PushDisabledApiTest {
         registry.add("spring.datasource.url", database::getJdbcUrl);
         registry.add("spring.datasource.username", database::getUsername);
         registry.add("spring.datasource.password", database::getPassword);
+        // 실행하는 자리에 PUSH_VAPID_* 가 잡혀 있어도 이 테스트는 꺼진 상태로 돕니다.
+        registry.add("choir.push.public-key", () -> "");
+        registry.add("choir.push.private-key", () -> "");
+        registry.add("choir.push.subject", () -> "");
     }
 
     @Autowired WebApplicationContext context;

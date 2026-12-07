@@ -30,7 +30,13 @@ export function PushCard() {
     }).catch(() => {
       // 설정을 못 읽으면 카드 없이 화면을 그대로 씁니다.
     });
-    return () => { alive = false; };
+    // 설정에서 알림을 허용하고 돌아온 사람은 새로 고치지 않아도 바뀐 상태를 봐야 합니다.
+    function refresh() {
+      if (document.visibilityState !== "visible") return;
+      currentPushState().then((state) => { if (alive) setView((shown) => shown && { ...shown, state }); }).catch(() => {});
+    }
+    document.addEventListener("visibilitychange", refresh);
+    return () => { alive = false; document.removeEventListener("visibilitychange", refresh); };
   }, []);
 
   if (!view) return null;

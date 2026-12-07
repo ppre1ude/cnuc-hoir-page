@@ -52,6 +52,15 @@ describe("공지 알림 카드", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  // 설정에서 알림을 허용하고 돌아온 사람에게 계속 꺼져 있다고 보여 주면, 다음에 무엇을 할지 알 수 없습니다.
+  it("re-reads the state when the person comes back to the page", async () => {
+    show("blocked");
+    await screen.findByText(/알림이 꺼져 있습니다/);
+    currentPushState.mockResolvedValue("off");
+    fireEvent(document, new Event("visibilitychange"));
+    expect(await screen.findByRole("button", { name: "공지 알림 받기" })).toBeEnabled();
+  });
+
   it("offers to turn on", async () => {
     show("off");
     expect(await screen.findByText(OFF)).toBeInTheDocument();
