@@ -68,8 +68,8 @@
 - [ ] **Step 2:** `layout.ts`를 위 인터페이스대로 고친다.
 - [ ] **Step 3:** `SandLanding.tsx` 마크업을 위 인터페이스대로 고친다.
 - [ ] **Step 4:** CSS.
-  - 모바일 `.pair`: `left: 6%; right: 6%; top: 64px; bottom: 64px;` 세로 flex, 가운데 정렬, `gap: var(--space-8)`. `.figure`: `flex: 0 1 auto; min-height: 0; width: 100%; aspect-ratio: 4 / 3`. `.copy`: `flex: none`, 세로 flex, `gap: var(--space-3)`. 네 장면의 그림 칸 자리가 같도록 `.pair .title { min-height: 2.5em }`, `.pair .body { min-height: 4.95em }`.
-  - PC(`min-width: 761px`) `.pair`: `left: var(--band-left); right: auto; width: var(--band); top: 76px; bottom: 76px; flex-direction: row-reverse; align-items: center; justify-content: space-between`. `.copy`: `flex: 0 0 36%; gap: 18px`. `.figure`: `flex: 0 0 60%; width: auto; max-height: 100%`. 제목과 본문의 `min-height`는 푼다.
+  - 모바일 `.pair`: `left: 6%; right: 6%; top: 64px; bottom: var(--space-4);` 세로 flex, 가운데 정렬, `gap: var(--space-8)`. `.figure`: `flex: 0 1 auto; min-height: 0; width: 100%; aspect-ratio: 4 / 3`. `.copy`: `flex: none`, 세로 flex, `gap: var(--space-3)`. 본문 줄 수가 달라도 그림 칸 자리가 같도록 `.pair .body { min-height: 4.95em }`.
+  - PC(`min-width: 761px`) `.pair`: `left: var(--band-left); right: auto; width: var(--band); top: 76px; bottom: 76px; flex-direction: row-reverse; align-items: center; justify-content: space-between`. `.copy`: `flex: 0 0 36%; gap: 18px`. `.figure`: `flex: 0 0 60%; width: auto; max-height: 100%`. 본문의 `min-height`는 푼다.
   - `.photoAnchor` 규칙과 PC `.copy`의 `top: 50%`, transform 규칙, 모션 줄이기의 `.copy` 규칙을 지운다.
   - 세로로 쌓이는 미디어 규칙: 숨김 목록의 `.landing .photoAnchor`를 `.landing .figure`로 바꾸고 `.landing .pair { display: block; }`을 더한다.
 - [ ] **Step 5:** `stage.ts`. `findElements`에서 `anchorBox`를 빼고 01~04의 그림 칸 넷을 찾는다(하나라도 없으면 `null`). `waveTargets`, `noteTargets`, `chordTargets`, `photoBoxFor(4)`가 `figureBox`를 쓴다. 가운데는 상자의 가운데다. 파형 최대 높이는 `Math.min(지금 값, box.h * .45)`, 음표 높이는 `Math.min(box.h, box.w * .9, size.h * .42)`.

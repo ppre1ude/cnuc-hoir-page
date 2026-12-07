@@ -98,6 +98,15 @@ describe("SandLanding", () => {
     expect(css).toContain(`@media (scripting: none), ${STACKED_MEDIA} {`);
   });
 
+  it("01~04는 그림 칸과 글이 한 묶음이고, 세로로 쌓일 때는 그림 칸을 숨긴다", () => {
+    const { container } = render(<SandLanding />);
+    expect(container.querySelectorAll('[data-scene] > [data-sand="figure"]:first-child')).toHaveLength(4);
+    const css = readFileSync(resolve(process.cwd(), "src/features/onboarding/SandLanding.module.css"), "utf8");
+    const stacked = css.slice(css.indexOf(`@media (scripting: none), ${STACKED_MEDIA} {`));
+    expect(stacked).toMatch(/\.landing \.figure[,\s{][^}]*display: none/);
+    expect(stacked).toContain(".landing .pair { display: block; }");
+  });
+
   it("마지막 장면에서 머리글 지원하기를 숨기는 규칙은 데스크톱에만 건다", () => {
     // 휴대폰에서는 지원하기가 메뉴 안에 있어, 자리를 남기는 visibility로 숨기면 메뉴에 빈칸이 생깁니다.
     const css = readFileSync(resolve(process.cwd(), "src/features/onboarding/SandLanding.module.css"), "utf8");

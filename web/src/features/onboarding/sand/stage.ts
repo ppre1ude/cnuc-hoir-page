@@ -1,5 +1,5 @@
 import {
-  band, createWheelGesture, easeInOutCubic, fitTargets, gaussian, graphicColumn, STACKED_MEDIA,
+  band, createWheelGesture, easeInOutCubic, fitTargets, gaussian, STACKED_MEDIA,
   SCENE_COUNT, sceneAt, sceneScrollOffset, shuffle, staffGap, stageSize, type StageSize, type Target,
 } from "./layout";
 
@@ -29,8 +29,9 @@ type StageElements = {
   /** 04·05를 오가는 사진 상자와 그 안의 이미지 */
   photoBox: HTMLElement;
   photoImg: HTMLImageElement;
-  /** 04의 사진 자리(4:3 상자)와 05의 사진 자리(연혁 위 띠) */
-  anchorBox: HTMLElement;
+  /** 01~04의 그림 칸. 04의 칸은 사진 자리이기도 합니다. */
+  figures: HTMLElement[];
+  /** 05의 사진 자리(연혁 위 띠) */
   banner: HTMLElement;
 };
 
@@ -42,9 +43,9 @@ function findElements(root: HTMLElement): StageElements | null {
   const photoBox = pick(root, "photo");
   const banner = pick(root, "banner");
   const photoImg = photoBox?.querySelector("img");
-  const anchorBox = pick(root, "photo-anchor")?.firstElementChild;
-  if (!stage || !canvas || !photoBox || !banner || !photoImg || !(anchorBox instanceof HTMLElement)) return null;
-  return { stage, canvas, photoBox, photoImg, anchorBox, banner };
+  const figures = [1, 2, 3, 4].map((scene) => root.querySelector<HTMLElement>(`[data-scene="${scene}"] [data-sand="figure"]`));
+  if (!stage || !canvas || !photoBox || !banner || !photoImg || figures.some((el) => !el)) return null;
+  return { stage, canvas, photoBox, photoImg, figures: figures as HTMLElement[], banner };
 }
 
 /** 무대를 시작하고, 멈추는 함수를 돌려줍니다. 필요한 요소가 없으면 아무것도 하지 않습니다. */
@@ -67,7 +68,7 @@ export function startSandStage(root: HTMLElement, options: SandStageOptions): ()
   };
 }
 
-function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, anchorBox, banner }: StageElements, { mark }: SandStageOptions) {
+function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, figures, banner }: StageElements, { mark }: SandStageOptions) {
   const sceneEls = Array.from(root.querySelectorAll<HTMLElement>("[data-scene]"));
   const navButtons = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-sand-nav]"));
   const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -137,6 +138,12 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, anchorBox, 
       node = node.offsetParent as HTMLElement | null;
     }
     return { x, y };
+  }
+  /** 01~04의 그림 칸 상자입니다. 글과 그림의 배치는 CSS가 정하고 엔진은 그 자리를 읽기만 합니다. */
+  function figureBox(scene: number): Box {
+    const el = figures[scene - 1];
+    const o = offsetIn(el);
+    return { x: o.x, y: o.y, w: el.offsetWidth, h: el.offsetHeight };
   }
 
   // ── 장면별 목표 좌표 ──
@@ -211,26 +218,27 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, anchorBox, 
 
   let waveColumns = 0;
   let waveHeights: number[] = [];
+  let waveMax = 0; // 기둥의 최대 높이. 그림 칸을 넘지 않게 waveTargets가 정합니다.
   /** 파형 기둥 하나의 높이: 사인 셋을 섞고 양 끝은 감쇠 곡선으로 줄입니다. */
   function waveHeight(column: number, at: number, loudness: number) {
-    const maxH = size.h * (size.mobile ? .12 : .2);
     const energy = Math.abs(Math.sin(.23 * column + .05 * at) * Math.sin(.071 * column - .023 * at) + .35 * Math.sin(.87 * column + .13 * at));
     const envelope = Math.pow(Math.sin(Math.PI * (column + .5) / waveColumns), .7);
-    return Math.max(2.5, maxH * Math.min(1, .1 + energy) * envelope * loudness);
+    return Math.max(2.5, waveMax * Math.min(1, .1 + energy) * envelope * loudness);
   }
   /** 01 독창: 실시간 파형. 입자는 기둥 안의 고정 비율(level)에 서고, 기둥 높이가 매 프레임 바뀝니다. 모션 줄이기에서는 멈춘 파형입니다. */
   function waveTargets() {
     waveColumns = size.mobile ? 64 : 96;
     waveHeights = new Array(waveColumns).fill(4);
-    const g = graphicColumn(size);
-    const cy = size.h * (size.mobile ? .36 : .5);
+    const box = figureBox(1);
+    waveMax = Math.min(size.h * (size.mobile ? .12 : .2), box.h * .45);
+    const cy = box.y + box.h / 2;
     const per = Math.ceil(size.count / waveColumns);
-    const gap = g.width / waveColumns;
+    const gap = box.w / waveColumns;
     const out: Target[] = [];
     for (let column = 0; column < waveColumns; column++) {
       for (let k = 0; k < per; k++) {
         const level = Math.random() * 2 - 1;
-        const x = g.left + (column + .5) * gap + gaussian() * .9;
+        const x = box.x + (column + .5) * gap + gaussian() * .9;
         const shade = Math.abs(level) < .45 ? 0 : Math.abs(level) < .8 ? 1 : 2;
         out.push(reduce
           ? { x, y: cy + level * waveHeight(column, 0, .7), shade: Math.abs(level) < .12 ? 4 : shade } // 4는 가운데 진한 줄
@@ -242,10 +250,10 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, anchorBox, 
   /** 02 성부: 음표 하나 */
   function noteTargets() {
     const c = scratchClear();
-    const g = graphicColumn(size);
-    const h = size.mobile ? size.h * .3 : Math.min(size.h * .42, g.width * .9);
-    const cx = size.mobile ? size.w / 2 : g.left + g.width / 2;
-    const cy = size.h * (size.mobile ? .36 : .5);
+    const figure = figureBox(2);
+    const h = Math.min(figure.h, figure.w * .9, size.h * .42);
+    const cx = figure.x + figure.w / 2;
+    const cy = figure.y + figure.h / 2;
     const s = h / 100;
     c.setTransform(s, 0, 0, s, cx, cy);
     c.fillStyle = "#000";
@@ -258,9 +266,9 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, anchorBox, 
   /** 03 화음: 오선 위에 왼쪽부터 한 음씩 올라가는 네 음표. 가운데 줄 아래 음표는 기둥이 위로, 위 음표는 아래로 뻗습니다. */
   function chordTargets() {
     const c = scratchClear();
-    const { left, width: w } = graphicColumn(size);
-    const cy = size.h * (size.mobile ? .34 : .5);
-    const gap = staffGap(size);
+    const { x: left, y: top, w, h } = figureBox(3);
+    const cy = top + h / 2;
+    const gap = staffGap(w, size.mobile);
     const line = Math.max(2.4, gap * .09);
     const stemWidth = Math.max(3, gap * .115);
     const stem = gap * 3.4;
@@ -278,11 +286,11 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, anchorBox, 
     });
     return fitTargets(shuffle(points), size);
   }
-  /** 사진 자리: 04 합창은 오른쪽 4:3 상자, 05 걸어온 길은 연혁 위의 넓은 띠입니다. */
+  /** 사진 자리: 04는 그 장면의 그림 칸, 05 걸어온 길은 연혁 위의 넓은 띠입니다. */
   function photoBoxFor(scene: number): Box {
-    const el = scene === 5 ? banner : anchorBox;
-    const o = offsetIn(el);
-    return { x: o.x, y: o.y, w: el.offsetWidth, h: el.offsetHeight };
+    if (scene !== 5) return figureBox(4);
+    const o = offsetIn(banner);
+    return { x: o.x, y: o.y, w: banner.offsetWidth, h: banner.offsetHeight };
   }
   /** 04 합창: 공연 사진의 어두운 픽셀이 입자로 그려집니다. */
   function photoTargets() {

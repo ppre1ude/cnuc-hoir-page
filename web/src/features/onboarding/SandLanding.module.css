@@ -35,7 +35,13 @@
 /* 장면: 꺼지면 투명해지고 26px 아래로 내려가며 조작에서 빠집니다. */
 .scene { position: absolute; opacity: 0; pointer-events: none; transform: translateY(26px); transition: opacity .7s ease, transform .7s var(--motion-ease); }
 .scene[data-active] { opacity: 1; transform: none; pointer-events: auto; }
-.copy { left: 6%; right: 6%; bottom: 7%; display: flex; flex-direction: column; gap: var(--space-3); }
+/* 01~04: 그림 칸(.figure)과 글 칸(.copy) 한 묶음. 머리글 아래에서 세로 가운데에 두고, 모바일은 그림이 위, 글이 아래입니다.
+   엔진이 그림 칸의 offset 값을 읽으므로 가운데 정렬에 transform을 쓰지 않습니다. 화면이 낮으면 그림 칸이 줄어듭니다. */
+.pair { left: 6%; right: 6%; top: 64px; bottom: var(--space-4); display: flex; flex-direction: column; justify-content: center; gap: var(--space-8); }
+.figure { flex: 0 1 auto; min-height: 0; width: 100%; aspect-ratio: 4 / 3; }
+.copy { flex: none; display: flex; flex-direction: column; gap: var(--space-3); }
+/* 본문 줄 수가 달라도 그림 칸과 제목의 자리가 같도록 본문은 세 줄 높이를 잡아 둡니다. */
+.pair .body { min-height: 4.95em; }
 .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--color-primary); font-size: var(--text-label); font-weight: var(--weight-label); }
 .eyebrow::before { content: ""; width: 18px; height: 1.5px; background: var(--color-brand); }
 .eyebrow span { color: var(--color-muted); font-weight: var(--weight-medium); }
@@ -64,11 +70,8 @@
 .top i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -2px 0 0 -4px; border-left: 1.5px solid var(--color-brand); border-top: 1.5px solid var(--color-brand); transform: rotate(45deg); }
 .top:hover i { border-color: var(--color-brand); background: var(--color-subtle); }
 
-/* 04 → 05: 사진 하나가 두 장면을 오갑니다. 자리는 투명한 요소로 잡고 엔진이 그 좌표로 사진을 옮깁니다.
+/* 04 → 05: 사진 하나가 두 장면을 오갑니다. 04의 그림 칸과 05의 .banner가 자리이고 엔진이 그 좌표로 사진을 옮깁니다.
    자리 요소는 transform을 쓰지 않으므로 offset 값이 곧 화면에 보이는 위치입니다. 모서리 반지름은 엔진의 PHOTO_RADIUS와 같습니다. */
-/* 모바일: 머리글(64px) 아래부터 04 글 묶음(아래 7% + 글 높이 약 150px) 위까지를 사진 자리로 잡고 그 가운데에 둡니다. 사진 위아래 빈 곳이 같아집니다. */
-.photoAnchor { position: absolute; left: 6%; right: 6%; top: 64px; bottom: calc(7% + 150px); display: flex; justify-content: center; align-items: center; visibility: hidden; pointer-events: none; }
-.photoAnchor i { display: block; width: 100%; max-height: 100%; aspect-ratio: 4 / 3; }
 .photo { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; border-radius: 14px; opacity: 0; pointer-events: none; transition: opacity 1s ease, left .82s var(--motion-ease), top .82s var(--motion-ease), width .82s var(--motion-ease), height .82s var(--motion-ease); }
 .photo[data-show] { opacity: 1; }
 .photo img { object-fit: cover; }
@@ -109,10 +112,12 @@
   .header { height: 76px; padding-left: max(var(--space-10), env(safe-area-inset-left, 0px)); padding-right: max(var(--space-10), env(safe-area-inset-right, 0px)); }
   .nav { display: flex; }
   /* 내용은 화면 가운데 띠(900px, 넓은 모니터에서는 화면 폭의 56%로 최대 1200px, 좌우 140px 이상 비워 오른쪽 목차와 겹치지 않음) 안에 모읍니다.
-     띠의 왼쪽 36%는 글, 40%부터 끝까지는 그림입니다. 엔진의 band()와 같은 계산입니다. */
+     띠의 왼쪽 36%는 글, 40%부터 끝까지는 그림입니다. 05의 길은 엔진의 band()가 같은 계산을 씁니다. */
   .stage { --band: min(clamp(900px, 56vw, 1200px), 100% - 280px); --band-left: calc((100% - var(--band)) / 2); }
-  .copy { left: var(--band-left); right: auto; bottom: auto; top: 50%; width: calc(var(--band) * .36); gap: 18px; transform: translateY(calc(-50% + 26px)); }
-  .copy[data-active] { transform: translateY(-50%); }
+  .pair { left: var(--band-left); right: auto; width: var(--band); top: 76px; bottom: 76px; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 0; }
+  .copy { flex: 0 0 36%; gap: 18px; }
+  .figure { flex: 0 0 60%; width: auto; max-height: 100%; }
+  .pair .body { min-height: 0; }
   /* 글자도 띠처럼 넓은 모니터에서 조금 커집니다. */
   .title { font-size: clamp(40px, 2.4vw, 52px); }
   .centered { --mark-offset: 8.6vw + 36px; }
@@ -121,7 +126,6 @@
   .join { gap: 26px; }
   .lead { font-size: clamp(1.125rem, 1vw, 1.375rem); }
   .body { font-size: clamp(1.0625rem, 1vw, 1.3125rem); }
-  .photoAnchor { left: calc(var(--band-left) + var(--band) * .4); right: auto; top: 0; bottom: 0; width: calc(var(--band) * .6); height: auto; align-items: center; }
   .history { left: var(--band-left); right: auto; width: var(--band); top: 92px; bottom: var(--space-6); justify-content: center; gap: 28px; }
   .banner { max-height: 400px; }
   .historyBody { gap: 14px; }
@@ -134,22 +138,21 @@
   .cue, .top { bottom: var(--space-6); }
 }
 
-/* 모션 줄이기: 장면은 제자리에서 바뀌고 사진은 날아가지 않습니다. PC의 글 블록은 세로 가운데 정렬만 남깁니다. */
+/* 모션 줄이기: 장면은 제자리에서 바뀌고 사진은 날아가지 않습니다. */
 @media (prefers-reduced-motion: reduce) {
   .scene, .headerLogo, .photo { transition: opacity .2s; }
   .scene, .scene[data-active] { transform: none; }
   .centered, .centered[data-active] { transform: translateY(-50%); }
   .cue i::after { animation: none; }
 }
-@media (prefers-reduced-motion: reduce) and (min-width: 761px) {
-  .copy, .copy[data-active] { transform: translateY(-50%); }
-}
 
 /* 자바스크립트가 없거나 화면이 낮으면 무대를 풀어 장면을 세로로 쌓습니다. 길은 왼쪽 세로선과 점으로 그립니다. 높이 기준은 layout.ts의 STACKED_MEDIA와 같습니다. */
 @media (scripting: none), (max-height: 559px), (max-width: 760px) and (max-height: 619px) {
   .landing { height: auto; }
   .landing .stage { position: static; display: flex; flex-direction: column; gap: var(--space-16); height: auto; min-height: 0; padding-bottom: var(--space-16); overflow: visible; }
-  .landing .canvas, .landing .nav, .landing .cue, .landing .top, .landing .photoAnchor, .landing .banner { display: none; }
+  .landing .canvas, .landing .nav, .landing .cue, .landing .top, .landing .figure, .landing .banner { display: none; }
+  .landing .pair { display: block; }
+  .landing .pair .body { min-height: 0; }
   .landing .header { position: static; }
   .landing[data-current] .headerLogo { opacity: 1; }
   .landing[data-current] .home { visibility: visible; }

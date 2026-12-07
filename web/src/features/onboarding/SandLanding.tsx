@@ -85,16 +85,18 @@ export function SandLanding({ showConcert = false }: { showConcert?: boolean }) 
           넘겨 보기<i aria-hidden="true" />
         </button>
 
-        {/* 01~04 */}
+        {/* 01~04: 그림 칸과 글 칸 한 묶음. 엔진은 그림 칸의 자리를 읽어 그 안에 그립니다. */}
         {VALUES.map((value, i) => (
-          <section className={`${styles.scene} ${styles.copy}`} data-scene={i + 1} key={value.eyebrow} aria-labelledby={`landing-value-${i + 1}`}>
-            <p className={styles.eyebrow}>{pad(i + 1)}<span>{value.eyebrow}</span></p>
-            <h2 className={styles.title} id={`landing-value-${i + 1}`}>{value.title}</h2>
-            <p className={styles.body}>{value.body}</p>
+          <section className={`${styles.scene} ${styles.pair}`} data-scene={i + 1} key={value.eyebrow} aria-labelledby={`landing-value-${i + 1}`}>
+            <div className={styles.figure} data-sand="figure" aria-hidden="true" />
+            <div className={styles.copy}>
+              <p className={styles.eyebrow}>{pad(i + 1)}<span>{value.eyebrow}</span></p>
+              <h2 className={styles.title} id={`landing-value-${i + 1}`}>{value.title}</h2>
+              <p className={styles.body}>{value.body}</p>
+            </div>
           </section>
         ))}
-        {/* 사진 하나가 04의 오른쪽 자리와 05의 머리 자리를 오갑니다. 자리는 투명한 요소로 잡고 엔진이 사진을 옮깁니다. */}
-        <div className={styles.photoAnchor} data-sand="photo-anchor" aria-hidden="true"><i /></div>
+        {/* 사진 하나가 04의 그림 칸과 05의 머리 자리를 오갑니다. 엔진이 그 자리로 사진을 옮깁니다. */}
         <div className={styles.photo} data-sand="photo">
           <Image src={stagePhoto.src} alt={stagePhoto.alt} fill sizes="(max-width: 760px) 88vw, 900px" loading="eager" />
         </div>
