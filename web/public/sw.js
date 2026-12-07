@@ -38,8 +38,9 @@ self.addEventListener("notificationclick", (event) => {
     for (const client of windows) {
       try {
         // 이 서비스 워커가 맡기 전에 열린 창은 옮길 수 없어 실패합니다. 그러면 다음 창이나 새 창으로 갑니다.
-        await client.navigate(url);
-        return await client.focus();
+        // 옮기고 나면 옛 창 객체는 쓸 수 없어, 브라우저가 돌려준 새 객체를 앞으로 가져옵니다.
+        const moved = await client.navigate(url);
+        return await (moved || client).focus();
       } catch {
         // 다음 창을 봅니다.
       }

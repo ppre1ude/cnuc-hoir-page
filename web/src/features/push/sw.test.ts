@@ -76,6 +76,19 @@ test("reuses an open window", async () => {
   expect(openWindow).not.toHaveBeenCalled();
 });
 
+// 창을 옮기면 브라우저는 새 창 객체를 돌려주고 옛 객체는 더 쓸 수 없습니다. 옛 객체를 앞으로 가져오려 하면 실패해
+// 다른 창까지 옮기고 새 창도 열게 됩니다.
+test("focuses the window it just moved", async () => {
+  const moved = { focus: vi.fn().mockResolvedValue(null) };
+  const first = { navigate: vi.fn().mockResolvedValue(moved), focus: vi.fn().mockRejectedValue(new TypeError("client was not found")) };
+  const second = { navigate: vi.fn().mockResolvedValue(null), focus: vi.fn().mockResolvedValue(null) };
+  matchAll.mockResolvedValue([first, second]);
+  await click("/notices?notice=7");
+  expect(moved.focus).toHaveBeenCalled();
+  expect(second.navigate).not.toHaveBeenCalled();
+  expect(openWindow).not.toHaveBeenCalled();
+});
+
 test("opens a new window when the open one cannot be moved", async () => {
   matchAll.mockResolvedValue([{ navigate: vi.fn().mockRejectedValue(new TypeError("not controlled")), focus: vi.fn() }]);
   await click("/notices?notice=7");

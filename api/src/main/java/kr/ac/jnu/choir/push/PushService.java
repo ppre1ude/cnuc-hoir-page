@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Locale;
 import kr.ac.jnu.choir.common.ApiException;
 import kr.ac.jnu.choir.member.Member;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PushService {
+    private static final Logger log = LoggerFactory.getLogger(PushService.class);
     private static final List<String> PUSH_HOST_SUFFIXES = List.of(".push.services.mozilla.com", ".push.apple.com",
             ".notify.windows.com");
 
@@ -64,6 +67,9 @@ public class PushService {
         if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) return false;
         if (uri.getPort() != -1 && uri.getPort() != 443) return false;
         String host = uri.getHost().toLowerCase(Locale.ROOT);
-        return host.equals("fcm.googleapis.com") || PUSH_HOST_SUFFIXES.stream().anyMatch(host::endsWith);
+        boolean known = host.equals("fcm.googleapis.com") || PUSH_HOST_SUFFIXES.stream().anyMatch(host::endsWith);
+        // 브라우저가 새 알림 서버를 쓰기 시작하면 여기서 막힙니다. 기기 주소의 나머지는 비밀이라 서버 이름만 남깁니다.
+        if (!known) log.warn("push endpoint host rejected host={}", host);
+        return known;
     }
 }

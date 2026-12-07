@@ -14,11 +14,15 @@ import java.net.http.HttpResponse;
 import java.security.AlgorithmParameters;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
+import java.security.Signature;
 import java.security.interfaces.ECPrivateKey;
 import java.security.spec.ECGenParameterSpec;
 import java.security.spec.ECParameterSpec;
+import java.security.spec.ECPoint;
 import java.security.spec.ECPrivateKeySpec;
+import java.security.spec.ECPublicKeySpec;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,12 +51,25 @@ public class WebPushGateway {
             Base64.Decoder decoder = Base64.getUrlDecoder();
             AlgorithmParameters curve = AlgorithmParameters.getInstance("EC");
             curve.init(new ECGenParameterSpec("secp256r1"));
-            ECPrivateKey key = (ECPrivateKey) KeyFactory.getInstance("EC").generatePrivate(new ECPrivateKeySpec(
-                    new BigInteger(1, decoder.decode(privateKey)), curve.getParameterSpec(ECParameterSpec.class)));
-            return VAPIDKeyPairs.of(PrivateKeySources.ofECPrivateKey(key),
-                    PublicKeySources.ofUncompressedBytes(decoder.decode(publicKey)));
+            ECParameterSpec spec = curve.getParameterSpec(ECParameterSpec.class);
+            KeyFactory factory = KeyFactory.getInstance("EC");
+            byte[] point = decoder.decode(publicKey);
+            if (point.length != 65 || point[0] != 4) throw new IllegalArgumentException("public key is not an uncompressed point");
+            ECPrivateKey key = (ECPrivateKey) factory.generatePrivate(
+                    new ECPrivateKeySpec(new BigInteger(1, decoder.decode(privateKey)), spec));
+            // 서로 다른 쌍에서 온 키는 형식이 맞아도 모든 발송이 거절됩니다. 한 번 서명해 보고 공개키로 확인합니다.
+            Signature signature = Signature.getInstance("SHA256withECDSA");
+            signature.initSign(key);
+            signature.update(point);
+            byte[] signed = signature.sign();
+            signature.initVerify(factory.generatePublic(new ECPublicKeySpec(new ECPoint(
+                    new BigInteger(1, Arrays.copyOfRange(point, 1, 33)), new BigInteger(1, Arrays.copyOfRange(point, 33, 65))), spec)));
+            signature.update(point);
+            if (!signature.verify(signed)) throw new IllegalArgumentException("keys are not a pair");
+            return VAPIDKeyPairs.of(PrivateKeySources.ofECPrivateKey(key), PublicKeySources.ofUncompressedBytes(point));
         } catch (GeneralSecurityException | RuntimeException invalid) {
-            throw new IllegalStateException("알림 키(PUSH_VAPID_PUBLIC_KEY, PUSH_VAPID_PRIVATE_KEY) 형식이 올바르지 않습니다.", invalid);
+            throw new IllegalStateException(
+                    "알림 키(PUSH_VAPID_PUBLIC_KEY, PUSH_VAPID_PRIVATE_KEY)의 형식이 틀렸거나 서로 짝이 아닙니다.", invalid);
         }
     }
 

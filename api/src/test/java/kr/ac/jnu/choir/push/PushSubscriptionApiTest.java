@@ -11,8 +11,11 @@ import kr.ac.jnu.choir.member.Member;
 import kr.ac.jnu.choir.member.MemberRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -28,6 +31,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest
 @Testcontainers
+@ExtendWith(OutputCaptureExtension.class)
 class PushSubscriptionApiTest {
     static final String ENDPOINT = "https://fcm.googleapis.com/fcm/send/device-1";
 
@@ -137,6 +141,12 @@ class PushSubscriptionApiTest {
             assertThat(response.getContentAsString()).as(endpoint).contains("INVALID_SUBSCRIPTION");
         }
         assertThat(rows()).isZero();
+    }
+
+    // 브라우저가 목록에 없는 알림 서버를 쓰기 시작하면 단원은 알림을 켤 수 없습니다. 어느 서버인지 로그로 알 수 있어야 합니다.
+    @Test void logsTheHostItRefused(CapturedOutput output) throws Exception {
+        register(session(member("APPROVED")), subscription("https://new-push.example.com/secret-device-token", "p-1", "a-1"));
+        assertThat(output.getOut()).contains("host=new-push.example.com").doesNotContain("secret-device-token");
     }
 
     @Test void acceptsEveryKnownPushService() throws Exception {

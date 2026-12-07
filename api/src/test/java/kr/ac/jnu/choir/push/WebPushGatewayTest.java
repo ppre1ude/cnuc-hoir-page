@@ -90,6 +90,12 @@ class WebPushGatewayTest {
         assertThatThrownBy(() -> new WebPushGateway("not-a-key", "not-a-key", PushTestKeys.SUBJECT)).isInstanceOf(RuntimeException.class);
     }
 
+    // 공개키와 비공개키를 서로 다른 쌍에서 붙여 넣으면 형식은 맞아도 모든 발송이 거절됩니다. 시작할 때 잡습니다.
+    @Test void refusesToStartWhenTheKeysAreNotAPair() {
+        assertThatThrownBy(() -> new WebPushGateway(p256dh, PushTestKeys.PRIVATE, PushTestKeys.SUBJECT))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
     @Test void staysIdleWithoutKeys() {
         assertThatCode(() -> new WebPushGateway("", "", "")).doesNotThrowAnyException();
         assertThatThrownBy(() -> new WebPushGateway("", "", "").send(endpoint, p256dh, auth, "{}", "notice-7"))
