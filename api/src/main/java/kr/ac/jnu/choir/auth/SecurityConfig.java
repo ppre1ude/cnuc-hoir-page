@@ -25,6 +25,9 @@ public class SecurityConfig {
                         "/api/v1/auth/account-setup/confirm").permitAll()
                 .requestMatchers("/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/auth/application").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/events").permitAll()
+                // 알림 설정값은 비밀이 아니고, 끄기는 로그인이 풀린 기기에서도 되어야 합니다.
+                .requestMatchers(HttpMethod.GET, "/api/v1/push/config").permitAll()
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/push/subscriptions").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("MEMBER")
                 .requestMatchers("/api/v1/**").hasRole("MEMBER")
                 .anyRequest().denyAll())

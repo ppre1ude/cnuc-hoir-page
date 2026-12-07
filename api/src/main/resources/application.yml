@@ -25,6 +25,11 @@ choir:
     require-trusted-proxy: ${REQUIRE_TRUSTED_PROXY:false}
   google:
     client-id: ${GOOGLE_CLIENT_ID:}
+  push:
+    # 공지 알림 발송용 키입니다. 셋 중 하나라도 비면 알림 기능만 꺼집니다.
+    public-key: ${PUSH_VAPID_PUBLIC_KEY:}
+    private-key: ${PUSH_VAPID_PRIVATE_KEY:}
+    subject: ${PUSH_VAPID_SUBJECT:}
 server:
   port: ${PORT:8080}
   servlet:

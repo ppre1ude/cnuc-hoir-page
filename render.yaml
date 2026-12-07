@@ -18,3 +18,9 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_ID
         value: 676346594101-0c7542kbvqr4q3h1sfl37qqocu0rucfe.apps.googleusercontent.com
+      - key: PUSH_VAPID_PUBLIC_KEY
+        sync: false
+      - key: PUSH_VAPID_PRIVATE_KEY
+        sync: false
+      - key: PUSH_VAPID_SUBJECT
+        sync: false
