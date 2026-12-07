@@ -21,6 +21,17 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return origin ? [{ source: "/api/v1/:path*", destination: `${origin}/api/v1/:path*` }] : [];
   },
+  // 알림 서비스 워커는 고치면 바로 새 파일이 나가야 하고, 이 파일 안에서는 우리 사이트의 스크립트만 돌게 합니다.
+  async headers() {
+    return [{
+      source: "/sw.js",
+      headers: [
+        { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+      ],
+    }];
+  },
 };
 
 export default nextConfig;
