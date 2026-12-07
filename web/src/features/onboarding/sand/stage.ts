@@ -553,8 +553,8 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, figures, ba
     }
     for (const layer of layers) layer.length = 0;
     for (let s = shocks.length - 1; s >= 0; s--) { shocks[s].r += 12; if (shocks[s].r > shocks[s].max) shocks.splice(s, 1); }
-    // 04에서 사진이 덮인 뒤에는 입자가 모두 사진 뒤에 있습니다. 밀어내면 사진 밖으로 삐져나오므로 그대로 둡니다.
-    const covered = scene === 4 && photoShown();
+    // 04에서는 입자가 사진 뒤로 모입니다. 밀어내면 사진이 덮일 때 밖에 남으므로 이 장면에서는 밀지 않습니다.
+    const covered = scene === 4;
     for (const p of particles) {
       if (p.waiting && frame >= p.delay) { p.waiting = false; p.hx = p.nhx; p.hy = p.nhy; p.shade = p.nshade; p.target = p.next; }
       const tg = p.target;
@@ -636,6 +636,8 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, figures, ba
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
   Promise.all([decode(markImg), decode(photoImg), fonts ? fonts.ready : Promise.resolve()])
     .then(() => { cancel(fallback); startParticles(); }, startParticles);
+  // 글꼴이 입자 시작 뒤에 오면 글 높이가 바뀌어 그림 칸이 움직일 수 있으므로 자리를 다시 잡습니다.
+  fonts?.ready.then(() => { if (particlesStarted && !stopped) { cache = {}; setScene(scene, true); } });
   // 이미지가 시작 뒤에 오면 그 이미지를 쓰는 장면의 목표를 그때 다시 만듭니다.
   const refresh = (scenes: number[]) => () => {
     for (const s of scenes) delete cache[s];
