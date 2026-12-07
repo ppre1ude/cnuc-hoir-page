@@ -12,7 +12,7 @@ export function PublicNav({ current }: { current?: "stage" }) {
         </svg>
       </Button>
       <nav id="public-nav" popover="auto" aria-label="메뉴" className={styles.menu}>
-        <ActionLink variant="ghost" href="/stage" aria-current={current === "stage" ? "page" : undefined}>무대</ActionLink>
+        <ActionLink variant="secondary" href="/stage" aria-current={current === "stage" ? "page" : undefined}>무대</ActionLink>
         <ActionLink href={choirChannels.application} target="_blank" rel="noopener noreferrer" data-public-nav="apply">지원하기</ActionLink>
         <ActionLink variant="secondary" href="/login">단원 로그인</ActionLink>
       </nav>
