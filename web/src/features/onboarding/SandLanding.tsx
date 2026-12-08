@@ -118,7 +118,7 @@ export function SandLanding({ showConcert = false }: { showConcert?: boolean }) 
                       <li key={item.id}>
                         <time dateTime={item.date}>{item.monthDay}</time>
                         <span>
-                          {item.title}{item.description && <small>{item.description}</small>}
+                          {item.title}
                           {item.link && <Link className={styles.eventLink} href={item.link.href}>{item.link.label}</Link>}
                         </span>
                       </li>

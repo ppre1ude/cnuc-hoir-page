@@ -1,5 +1,5 @@
 import {
-  band, createWheelGesture, easeInOutCubic, fitTargets, gaussian, STACKED_MEDIA,
+  createWheelGesture, easeInOutCubic, fitTargets, gaussian, STACKED_MEDIA,
   SCENE_COUNT, sceneAt, sceneScrollOffset, shuffle, staffGap, stageSize, type StageSize, type Target,
 } from "./layout";
 
@@ -286,7 +286,7 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, figures, ba
     });
     return fitTargets(shuffle(points), size);
   }
-  /** 사진 자리: 04는 그 장면의 그림 칸, 05 걸어온 길은 연혁 위의 넓은 띠입니다. */
+  /** 사진 자리: 04는 그 장면의 그림 칸, 05 걸어온 길은 그 장면의 사진 자리(.banner)입니다. */
   function photoBoxFor(scene: number): Box {
     if (scene !== 5) return figureBox(4);
     const o = offsetIn(banner);
@@ -312,7 +312,7 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, figures, ba
     });
     return fitTargets(shuffle(points), size);
   }
-  /** 05 걸어온 길: 연도 점 자리(data-sand="dot")를 잇는 길. PC는 띠를 가로로, 모바일은 세로로 지나며 마지막 점 뒤로는 점점 옅어집니다. */
+  /** 05 걸어온 길: 연도 점 자리(data-sand="dot")를 세로로 잇는 길. 마지막 점 뒤로는 점점 옅어집니다. */
   function pathTargets() {
     const dots = Array.from(root.querySelectorAll<HTMLElement>('[data-sand="dot"]')).map((el) => {
       const o = offsetIn(el);
@@ -320,34 +320,18 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, figures, ba
     });
     if (!dots.length) return fitTargets([], size);
     const c = scratchClear();
-    const b = band(size);
     const r = 7;
     const first = dots[0];
     const last = dots[dots.length - 1];
-    let rect: Box;
-    let end: number;
-    let fadeLength: number;
+    const y0 = first.y - 8;
+    const y1 = last.y + 84;
     c.fillStyle = "#000";
-    if (size.mobile) {
-      const y0 = first.y - 8;
-      const y1 = last.y + 84;
-      c.fillRect(first.x - 1.2, y0, 2.4, y1 - y0);
-      rect = { x: first.x - r - 2, y: y0 - 2, w: 2 * r + 4, h: y1 - y0 + 4 };
-      end = last.y;
-      fadeLength = y1 - last.y;
-    } else {
-      const x0 = b.left;
-      const x1 = b.left + b.width;
-      c.fillRect(x0, first.y - 1.2, x1 - x0, 2.4);
-      rect = { x: x0 - 2, y: first.y - r - 2, w: x1 - x0 + 4, h: 2 * r + 4 };
-      end = last.x;
-      fadeLength = x1 - last.x;
-    }
+    c.fillRect(first.x - 1.2, y0, 2.4, y1 - y0);
     for (const d of dots) { c.beginPath(); c.arc(d.x, d.y, r, 0, Math.PI * 2); c.fill(); }
-    const points = sample(c, rect, 1, false).map((t) => {
+    const points = sample(c, { x: first.x - r - 2, y: y0 - 2, w: 2 * r + 4, h: y1 - y0 + 4 }, 1, false).map((t) => {
       const onDot = dots.some((d) => (t.x - d.x) ** 2 + (t.y - d.y) ** 2 <= (r + 1) ** 2);
-      const beyond = (size.mobile ? t.y : t.x) - end;
-      return { ...t, shade: onDot ? (Math.random() < .7 ? 0 : 1) : beyond > 0 && Math.random() < beyond / fadeLength ? 3 : 2 };
+      const beyond = t.y - last.y;
+      return { ...t, shade: onDot ? (Math.random() < .7 ? 0 : 1) : beyond > 0 && Math.random() < beyond / (y1 - last.y) ? 3 : 2 };
     });
     return fitTargets(shuffle(points), size);
   }
@@ -435,7 +419,7 @@ function run(root: HTMLElement, { stage, canvas, photoBox, photoImg, figures, ba
       if (i === next) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");
     });
-    // 사진: 04에서는 입자가 모인 뒤 나타나고, 05로 넘어가면 그대로 넓어지며 위로 올라갑니다. 되돌아올 때도 날아옵니다.
+    // 사진: 04에서는 입자가 모인 뒤 나타나고, 05에서도 그대로 보입니다. PC는 두 자리가 같아 머물고, 모바일은 05의 자리로 날아갑니다. 되돌아올 때도 같습니다.
     const flying = !force && photoShown() && ((next === 4 && prev === 5) || (next === 5 && prev === 4));
     if (next === 4 || next === 5) placePhoto(photoBoxFor(next), !flying);
     if (next === 5) showPhoto(true);
