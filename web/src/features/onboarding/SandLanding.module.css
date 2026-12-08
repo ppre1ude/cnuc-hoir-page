@@ -157,6 +157,7 @@
   .landing .stage { position: static; display: flex; flex-direction: column; gap: var(--space-16); height: auto; min-height: 0; padding-bottom: var(--space-16); overflow: visible; }
   .landing .canvas, .landing .nav, .landing .cue, .landing .top, .landing .figure, .landing .banner { display: none; }
   .landing .pair { display: block; }
+  .landing .history { display: block; }
   .landing .pair .body { min-height: 0; }
   .landing .header { position: static; }
   .landing[data-current] .headerLogo { opacity: 1; }
