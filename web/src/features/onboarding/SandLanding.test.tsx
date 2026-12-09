@@ -105,6 +105,7 @@ describe("SandLanding", () => {
     const stacked = css.slice(css.indexOf(`@media (scripting: none), ${STACKED_MEDIA} {`));
     expect(stacked).toMatch(/\.landing \.figure[,\s{][^}]*display: none/);
     expect(stacked).toContain(".landing .pair { display: block; }");
+    expect(stacked).toContain(".landing .history { display: block; }");
   });
 
   it("마지막 장면에서 머리글 지원하기를 숨기는 규칙은 데스크톱에만 건다", () => {

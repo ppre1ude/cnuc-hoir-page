@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { band, createWheelGesture, fitTargets, sceneAt, sceneScrollOffset, stageSize, staffGap } from "./layout";
+import { createWheelGesture, fitTargets, sceneAt, sceneScrollOffset, stageSize, staffGap } from "./layout";
 
 describe("무대 배치", () => {
   it("760px 이하는 모바일로 보고 입자 수와 화면 배율을 정한다", () => {
@@ -12,16 +12,6 @@ describe("무대 배치", () => {
     expect(staffGap(540, false)).toBeCloseTo(26, 0);
     expect(staffGap(336, true)).toBeCloseTo(18, 0);
     expect(720 / staffGap(720, false)).toBeCloseTo(540 / staffGap(540, false), 5);
-  });
-
-  it("PC의 내용 띠는 가운데 최대 900px이고 좌우 140px 이상을 비운다", () => {
-    expect(band(stageSize(1440, 900, 1))).toEqual({ left: 270, width: 900 });
-    expect(band(stageSize(1000, 900, 1))).toEqual({ left: 140, width: 720 });
-    expect(band(stageSize(2560, 1400, 1))).toEqual({ left: 680, width: 1200 });
-  });
-
-  it("모바일의 띠는 좌우 8%를 비운다", () => {
-    expect(band(stageSize(400, 800, 1))).toEqual({ left: 32, width: 336 });
   });
 });
 

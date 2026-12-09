@@ -76,8 +76,8 @@
 .photo[data-show] { opacity: 1; }
 .photo img { object-fit: cover; }
 
-/* 05 걸어온 길: 위에는 04에서 넓어져 올라온 사진 자리(.banner), 아래에 제목과 연도별 길.
-   길(선과 연도 점)은 입자가 그리고, 보이지 않는 .dot이 입자 좌표의 기준 자리입니다. */
+/* 05 걸어온 길: 사진 자리(.banner)와 제목, 연도별 길. 모바일은 사진이 위에 있고, PC는 01~04처럼 글이 왼쪽, 사진이 오른쪽입니다.
+   길(세로선과 연도 점)은 입자가 그리고, 보이지 않는 .dot이 입자 좌표의 기준 자리입니다. */
 .history { left: 6%; right: 6%; top: 76px; bottom: var(--space-4); display: flex; flex-direction: column; gap: 22px; }
 .history[data-active] { transition-delay: .3s; } /* 사진이 먼저 날아와 앉은 뒤 글이 나타나도록 살짝 늦춥니다. */
 .banner { flex: 1 1 auto; min-height: 80px; max-height: 220px; }
@@ -85,21 +85,23 @@
 .historyBody .title { font-size: clamp(26px, 6.4vw, 32px); }
 /* 걸어온 길 소개는 한 문장이라 본문의 26em 폭 제한을 풀어 띠 폭에서만 줄이 바뀌게 합니다. */
 .historyBody .body { max-width: none; }
-.years { position: relative; display: flex; flex-direction: column; gap: var(--space-4); margin-top: 6px; padding-left: 28px; }
-.year { position: relative; }
-.dot { position: absolute; left: -28px; top: 4px; width: 14px; height: 14px; visibility: hidden; }
+/* 연도마다 위에 선을 그어 구역을 나눕니다. 항목은 날짜와 이름 한 줄입니다. */
+.years { position: relative; display: flex; flex-direction: column; margin-top: 6px; padding-left: 28px; }
+.year { position: relative; padding-block: var(--space-3); border-top: 1px solid var(--color-line); }
+.dot { position: absolute; left: -28px; top: calc(var(--space-3) + 4px); width: 14px; height: 14px; visibility: hidden; }
 .year h3 { font-size: 1.375rem; font-weight: var(--weight-heading); letter-spacing: -.03em; line-height: 1.1; }
-.events { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding-left: var(--space-10); } /* 날짜 줄은 연도 아래로 40px 들여씁니다. */
+.events { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .events li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 10px; font-size: .9375rem; line-height: 1.4; }
 .events time { color: var(--color-primary); font-weight: var(--weight-label); font-variant-numeric: tabular-nums; }
-.events small { display: block; color: var(--color-muted); font-size: var(--text-small); }
-/* 연혁 항목에서 사이트 안 페이지로 가는 버튼. 손가락으로 누르기 쉽게 높이를 잡습니다. */
-.eventLink { display: inline-flex; align-items: center; min-height: 32px; margin-top: 6px; padding: 0 var(--space-3); border: 1px solid var(--color-primary); border-radius: 999px; color: var(--color-primary); font-size: var(--text-small); font-weight: var(--weight-label); transition: background-color .2s; }
+/* 연혁 항목에서 사이트 안 페이지로 가는 버튼. 이름 아래 줄에 두고, 손가락으로 누르기 쉽게 높이를 잡습니다. */
+.eventLink { display: flex; align-items: center; width: fit-content; min-height: 32px; margin-top: 6px; padding: 0 var(--space-3); border: 1px solid var(--color-primary); border-radius: 999px; color: var(--color-primary); font-size: var(--text-small); font-weight: var(--weight-label); transition: background-color .2s; }
 .eventLink:hover { background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
 .eventLink:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .footLogo { --logo-width: 150px; margin-top: var(--space-3); }
 /* 높이가 낮은 휴대폰에서는 연혁이 화면 밖으로 넘치므로 아래 로고를 숨깁니다. 머리글에 로고가 이미 보입니다. */
 @media (max-width: 760px) and (max-height: 700px) { .footLogo { display: none; } }
+/* 그래도 모자라는 높이에서는 소개 문장도 숨깁니다. 더 낮으면 세로로 쌓이는 화면이 됩니다. */
+@media (max-width: 760px) and (min-height: 620px) and (max-height: 700px) { .historyBody .body { display: none; } }
 
 /* 지원: 지원서 버튼 아래에 공식 채널 링크. 첫 장면보다 요소 사이를 조금 더 띄웁니다. */
 .join { gap: 22px; }
@@ -112,7 +114,7 @@
   .header { height: 76px; padding-left: max(var(--space-10), env(safe-area-inset-left, 0px)); padding-right: max(var(--space-10), env(safe-area-inset-right, 0px)); }
   .nav { display: flex; }
   /* 내용은 화면 가운데 띠(900px, 넓은 모니터에서는 화면 폭의 56%로 최대 1200px, 좌우 140px 이상 비워 오른쪽 목차와 겹치지 않음) 안에 모읍니다.
-     띠의 왼쪽 36%는 글, 40%부터 끝까지는 그림입니다. 05의 길은 엔진의 band()가 같은 계산을 씁니다. */
+     띠의 왼쪽 36%는 글, 40%부터 끝까지는 그림입니다. */
   .stage { --band: min(clamp(900px, 56vw, 1200px), 100% - 280px); --band-left: calc((100% - var(--band)) / 2); }
   .pair { left: var(--band-left); right: auto; width: var(--band); top: 76px; bottom: 76px; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 0; }
   .copy { flex: 0 0 36%; gap: 18px; }
@@ -126,16 +128,19 @@
   .join { gap: 26px; }
   .lead { font-size: clamp(1.125rem, 1vw, 1.375rem); }
   .body { font-size: clamp(1.0625rem, 1vw, 1.3125rem); }
-  .history { left: var(--band-left); right: auto; width: var(--band); top: 92px; bottom: var(--space-6); justify-content: center; gap: 28px; }
-  .banner { max-height: 400px; }
-  .historyBody { gap: 14px; }
+  /* 05는 01~04와 같은 틀입니다. 사진 자리가 04의 그림 칸과 같아 넘길 때 사진이 움직이지 않습니다. */
+  .history { left: var(--band-left); right: auto; width: var(--band); top: 76px; bottom: 76px; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 0; }
+  .banner { flex: 0 0 60%; aspect-ratio: 4 / 3; max-height: 100%; }
+  .historyBody { flex: 0 0 36%; gap: 14px; }
   .historyBody .title { font-size: clamp(32px, 1.9vw, 40px); }
-  .years { flex-direction: row; gap: var(--space-8); margin-top: 14px; padding-left: 0; }
-  .year { flex: 1 1 0; padding-top: 34px; }
-  .dot { left: 0; top: 0; }
-  .year h3 { font-size: 1.75rem; }
+  .years { margin-top: 14px; }
   .footLogo { --logo-width: 170px; margin-top: var(--space-4); }
   .cue, .top { bottom: var(--space-6); }
+}
+
+/* 높이가 낮은 PC 창에서는 연혁이 넘치지 않게 소개 문장과 아래 로고를 숨깁니다. */
+@media (min-width: 761px) and (min-height: 560px) and (max-height: 700px) {
+  .historyBody .body, .footLogo { display: none; }
 }
 
 /* 모션 줄이기: 장면은 제자리에서 바뀌고 사진은 날아가지 않습니다. */
@@ -152,6 +157,7 @@
   .landing .stage { position: static; display: flex; flex-direction: column; gap: var(--space-16); height: auto; min-height: 0; padding-bottom: var(--space-16); overflow: visible; }
   .landing .canvas, .landing .nav, .landing .cue, .landing .top, .landing .figure, .landing .banner { display: none; }
   .landing .pair { display: block; }
+  .landing .history { display: block; }
   .landing .pair .body { min-height: 0; }
   .landing .header { position: static; }
   .landing[data-current] .headerLogo { opacity: 1; }
@@ -159,8 +165,6 @@
   .landing .scene { position: static; width: min(100% - 2 * var(--page-gutter), 900px); margin-inline: auto; opacity: 1; transform: none; pointer-events: auto; }
   .landing .centered { padding-inline: 0; }
   .landing .photo { position: relative; width: min(100% - 2 * var(--page-gutter), 900px); height: auto; margin: calc(-1 * var(--space-8)) auto 0; aspect-ratio: 4 / 3; opacity: 1; }
-  .landing .years { flex-direction: column; gap: var(--space-4); padding-left: 28px; }
   .landing .years::before { content: ""; position: absolute; left: 6px; top: var(--space-2); bottom: 0; width: 2px; background: var(--color-brand); }
-  .landing .year { padding-top: 0; }
-  .landing .dot { left: -28px; top: 4px; visibility: visible; border-radius: 50%; background: var(--color-brand); }
+  .landing .dot { visibility: visible; border-radius: 50%; background: var(--color-brand); }
 }
