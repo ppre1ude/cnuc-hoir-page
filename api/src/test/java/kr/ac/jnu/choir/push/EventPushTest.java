@@ -186,6 +186,14 @@ class EventPushTest {
         verifySent(0);
     }
 
+    // DB는 마이크로초까지만 저장하므로, 그보다 작은 자리만 다른 시각은 같은 시각입니다.
+    @Test void timeDifferingBelowStoredPrecisionSendsNothing() throws Exception {
+        device("ACTIVE", "TENOR");
+        long id = create(input(START));
+        update(id, input("정기연습 수정", "음악관", START.plusNanos(123), "REGULAR_REHEARSAL", null, false));
+        verifySent(0);
+    }
+
     @Test void cancellingSendsOnceAndRestoringSendsTheCurrentTime() throws Exception {
         device("ACTIVE", "TENOR");
         long id = create(input(START));

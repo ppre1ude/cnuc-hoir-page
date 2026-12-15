@@ -2,6 +2,7 @@ package kr.ac.jnu.choir.event;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -20,7 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class EventService {
-    private static final DateTimeFormatter SEOUL_TIME = DateTimeFormatter.ofPattern("yyyy년 M월 d일 HH:mm")
+    private static final Duration ONE_MICRO = Duration.ofNanos(1000);
+    private static final DateTimeFormatter SEOUL_TIME =DateTimeFormatter.ofPattern("yyyy년 M월 d일 HH:mm")
             .withZone(ZoneId.of("Asia/Seoul"));
     private final EventRepository events;
     private final JdbcTemplate jdbc;
@@ -96,7 +98,7 @@ public class EventService {
         validInterval(startAt, endAt);
         validKind(kind, part);
         Event event = get(id);
-        boolean moved = !startAt.equals(event.getStartAt()) || !endAt.equals(event.getEndAt());
+        boolean moved = !sameTime(startAt, event.getStartAt()) || !sameTime(endAt, event.getEndAt());
         event.update(title, description, startAt, endAt, kind, part, obEligible, publicVisible, clock);
         // 취소된 일정의 시간은 되돌릴 때 함께 알립니다.
         if (moved && !event.isCancelled()) announce(event, EventChanged.Change.MOVED);
@@ -124,6 +126,11 @@ public class EventService {
         event.restore(clock);
         if (wasCancelled) announce(event, EventChanged.Change.RESTORED);
         return event;
+    }
+
+    // DB는 마이크로초까지만 저장합니다. 요청에 그보다 작은 자리가 붙어 와도 시간을 바꾼 것으로 보지 않습니다.
+    private static boolean sameTime(Instant requested, Instant stored) {
+        return Duration.between(requested, stored).abs().compareTo(ONE_MICRO) < 0;
     }
 
     // 알림은 저장이 끝난 뒤에 나갑니다. 이미 끝난 일정은 기록을 고치는 것이라 알리지 않습니다.
