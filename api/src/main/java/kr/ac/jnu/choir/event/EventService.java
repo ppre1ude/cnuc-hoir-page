@@ -11,6 +11,7 @@ import java.util.HashSet;
 import kr.ac.jnu.choir.common.ApiException;
 import kr.ac.jnu.choir.member.Member;
 import kr.ac.jnu.choir.member.Part;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,11 +25,13 @@ public class EventService {
     private final EventRepository events;
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final ApplicationEventPublisher publisher;
 
-    public EventService(EventRepository events, JdbcTemplate jdbc, Clock clock) {
+    public EventService(EventRepository events, JdbcTemplate jdbc, Clock clock, ApplicationEventPublisher publisher) {
         this.events = events;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.publisher = publisher;
     }
 
     @Transactional(readOnly = true)
@@ -93,7 +96,10 @@ public class EventService {
         validInterval(startAt, endAt);
         validKind(kind, part);
         Event event = get(id);
+        boolean moved = !startAt.equals(event.getStartAt()) || !endAt.equals(event.getEndAt());
         event.update(title, description, startAt, endAt, kind, part, obEligible, publicVisible, clock);
+        // 취소된 일정의 시간은 되돌릴 때 함께 알립니다.
+        if (moved && !event.isCancelled()) announce(event, EventChanged.Change.MOVED);
         return event;
     }
 
@@ -101,10 +107,12 @@ public class EventService {
     @Transactional
     public Event cancel(long id) {
         Event event = get(id);
+        boolean wasCancelled = event.isCancelled();
         event.cancel(clock);
         events.flush();
         jdbc.update("UPDATE check_in_session SET closed_at = ? WHERE event_id = ? AND closed_at IS NULL",
                 Timestamp.from(clock.instant()), id);
+        if (!wasCancelled) announce(event, EventChanged.Change.CANCELLED);
         return event;
     }
 
@@ -112,8 +120,17 @@ public class EventService {
     @Transactional
     public Event restore(long id) {
         Event event = get(id);
+        boolean wasCancelled = event.isCancelled();
         event.restore(clock);
+        if (wasCancelled) announce(event, EventChanged.Change.RESTORED);
         return event;
+    }
+
+    // 알림은 저장이 끝난 뒤에 나갑니다. 이미 끝난 일정은 기록을 고치는 것이라 알리지 않습니다.
+    private void announce(Event event, EventChanged.Change change) {
+        if (!event.getEndAt().isAfter(clock.instant())) return;
+        publisher.publishEvent(new EventChanged(event.getId(), change, event.getTitle(), event.getStartAt(),
+                event.getEndAt(), event.getKind(), event.getPart(), event.isObEligible()));
     }
 
     // 취소한 일정의 참석 응답은 함께 지웁니다. 출석 창, 출석, 정정 기록이 있으면 DB가 삭제를 거부하고, 지운 응답도 함께 되돌아옵니다.

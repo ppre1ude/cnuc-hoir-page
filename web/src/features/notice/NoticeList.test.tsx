@@ -26,7 +26,7 @@ describe("공지 목록", () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  it("공지 알림 카드를 제목 아래에 둔다", async () => {
+  it("알림 카드를 제목 아래에 둔다", async () => {
     getNotices.mockResolvedValue({ items: [], page: 0, size: 20, total: 0 });
     renderWithSession(<NoticeList />);
     const card = await screen.findByText("알림 카드 자리");

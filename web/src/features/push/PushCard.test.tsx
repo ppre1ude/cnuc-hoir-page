@@ -16,8 +16,8 @@ vi.mock("../auth/inAppBrowser", async (original) => ({
   ...(await original<typeof import("../auth/inAppBrowser")>()), openExternally: (url: string) => openExternally(url),
 }));
 
-const OFF = "새 공지가 올라오면 이 기기로 알려 드립니다.";
-const ON = "이 기기에서 공지 알림을 받고 있습니다.";
+const OFF = "새 공지와 바뀐 일정을 이 기기로 알려 드립니다.";
+const ON = "이 기기에서 알림을 받고 있습니다.";
 const ERROR = "알림을 켜지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
 
 function show(state: string) {
@@ -25,7 +25,7 @@ function show(state: string) {
   render(<PushCard />);
 }
 
-describe("공지 알림 카드", () => {
+describe("알림 카드", () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
   beforeEach(() => {
     getPushConfig.mockReset().mockResolvedValue({ enabled: true, publicKey: "키" });
@@ -58,21 +58,21 @@ describe("공지 알림 카드", () => {
     await screen.findByText(/알림이 꺼져 있습니다/);
     currentPushState.mockResolvedValue("off");
     fireEvent(document, new Event("visibilitychange"));
-    expect(await screen.findByRole("button", { name: "공지 알림 받기" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "알림 받기" })).toBeEnabled();
   });
 
   it("offers to turn on", async () => {
     show("off");
     expect(await screen.findByText(OFF)).toBeInTheDocument();
-    expect(screen.getByText("공지 알림")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "공지 알림 받기" })).toBeEnabled();
+    expect(screen.getByText("알림")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "알림 받기" })).toBeEnabled();
     expect(syncPush).not.toHaveBeenCalled();
   });
 
   it("shows that this device is on", async () => {
     show("on");
     expect(await screen.findByText(ON)).toBeInTheDocument();
-    expect(screen.getByText("공지 알림")).toBeInTheDocument();
+    expect(screen.getByText("알림")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "알림 끄기" })).toBeInTheDocument();
   });
 
@@ -108,9 +108,9 @@ describe("공지 알림 카드", () => {
     let finish: (state: string) => void = () => {};
     enablePush.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     show("off");
-    fireEvent.click(await screen.findByRole("button", { name: "공지 알림 받기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "알림 받기" }));
     expect(enablePush).toHaveBeenCalledWith("키");
-    expect(screen.getByRole("button", { name: "공지 알림 받기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "알림 받기" })).toBeDisabled();
     finish("on");
     expect(await screen.findByText(ON)).toBeInTheDocument();
     expect(screen.queryByText(OFF)).not.toBeInTheDocument();
@@ -119,8 +119,8 @@ describe("공지 알림 카드", () => {
   it("stays off when the prompt is dismissed", async () => {
     enablePush.mockResolvedValue("off");
     show("off");
-    fireEvent.click(await screen.findByRole("button", { name: "공지 알림 받기" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "공지 알림 받기" })).toBeEnabled());
+    fireEvent.click(await screen.findByRole("button", { name: "알림 받기" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "알림 받기" })).toBeEnabled());
     expect(screen.getByText(OFF)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -128,17 +128,17 @@ describe("공지 알림 카드", () => {
   it("explains the block when the prompt is refused", async () => {
     enablePush.mockResolvedValue("blocked");
     show("off");
-    fireEvent.click(await screen.findByRole("button", { name: "공지 알림 받기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "알림 받기" }));
     expect(await screen.findByText(/브라우저 설정에서 이 사이트의 알림을 허용해 주세요/)).toBeInTheDocument();
   });
 
   it("shows an error when turning on fails", async () => {
     enablePush.mockRejectedValue(new Error("저장 실패"));
     show("off");
-    fireEvent.click(await screen.findByRole("button", { name: "공지 알림 받기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "알림 받기" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(ERROR);
     expect(screen.getByText(OFF)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "공지 알림 받기" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "알림 받기" })).toBeEnabled();
   });
 
   it("turns off", async () => {

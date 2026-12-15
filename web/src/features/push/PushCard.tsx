@@ -7,8 +7,8 @@ import { currentPushState, disablePush, enablePush, getPushConfig, syncPush, typ
 import styles from "./PushCard.module.css";
 
 const MESSAGE: Record<PushState, string> = {
-  off: "새 공지가 올라오면 이 기기로 알려 드립니다.",
-  on: "이 기기에서 공지 알림을 받고 있습니다.",
+  off: "새 공지와 바뀐 일정을 이 기기로 알려 드립니다.",
+  on: "이 기기에서 알림을 받고 있습니다.",
   "needs-install": "아이폰은 홈 화면에 추가해야 알림을 받을 수 있습니다.",
   blocked: "이 브라우저에서 알림이 꺼져 있습니다. 브라우저 설정에서 이 사이트의 알림을 허용해 주세요.",
   unsupported: "이 화면에서는 알림을 받을 수 없습니다. Safari나 Chrome에서 열어 주세요.",
@@ -58,9 +58,9 @@ export function PushCard() {
 
   const reopen = state === "unsupported" ? detectInAppBrowser(navigator.userAgent)?.reopen : null;
 
-  return <Callout className={`${styles.card} ${state === "on" ? styles.compact : ""}`} aria-label="공지 알림">
+  return <Callout className={`${styles.card} ${state === "on" ? styles.compact : ""}`} aria-label="알림">
     <div className={styles.text}>
-      <p><strong className={styles.title}>공지 알림</strong>{" "}{MESSAGE[state]}</p>
+      <p><strong className={styles.title}>알림</strong>{" "}{MESSAGE[state]}</p>
       {state === "needs-install" && <ol className={styles.steps}>
         <li>아래 공유 버튼을 누릅니다.</li>
         <li>&quot;홈 화면에 추가&quot;를 고릅니다.</li>
@@ -69,7 +69,7 @@ export function PushCard() {
       {error && <Feedback tone="error">{error}</Feedback>}
     </div>
     {state === "off" && <Button variant="primary" disabled={busy}
-      onClick={() => change(() => enablePush(publicKey), "알림을 켜지 못했습니다. 잠시 뒤 다시 시도해 주세요.")}>공지 알림 받기</Button>}
+      onClick={() => change(() => enablePush(publicKey), "알림을 켜지 못했습니다. 잠시 뒤 다시 시도해 주세요.")}>알림 받기</Button>}
     {state === "on" && <Button variant="ghost" size="small" disabled={busy}
       onClick={() => change(disablePush, "알림을 끄지 못했습니다. 잠시 뒤 다시 시도해 주세요.")}>알림 끄기</Button>}
     {reopen && <Button onClick={() => openExternally(reopen(window.location.href))}>다른 브라우저에서 열기</Button>}
