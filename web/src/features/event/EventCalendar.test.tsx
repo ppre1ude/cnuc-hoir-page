@@ -336,7 +336,7 @@ describe("일정 중심 단원 화면", () => {
     vi.unstubAllGlobals();
   });
 
-  it("공지 알림 카드를 제목 아래에 둔다", async () => {
+  it("알림 카드를 제목 아래에 둔다", async () => {
     renderWithSession(<EventCalendar />, ob);
     const card = await screen.findByText("알림 카드 자리");
     expect(screen.getByRole("heading", { level: 1, name: "홈" }).compareDocumentPosition(card))

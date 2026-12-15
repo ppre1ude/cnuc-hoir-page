@@ -46,6 +46,7 @@ public class PushDevice {
     }
 
     public Long getId() { return id; }
+    public Member getMember() { return member; }
     public String getEndpoint() { return endpoint; }
     public String getP256dh() { return p256dh; }
     public String getAuth() { return auth; }
