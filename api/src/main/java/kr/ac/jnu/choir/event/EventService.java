@@ -2,10 +2,10 @@ package kr.ac.jnu.choir.event;
 
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.HashSet;
@@ -21,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class EventService {
-    private static final Duration ONE_MICRO = Duration.ofNanos(1000);
     private static final DateTimeFormatter SEOUL_TIME =DateTimeFormatter.ofPattern("yyyy년 M월 d일 HH:mm")
             .withZone(ZoneId.of("Asia/Seoul"));
     private final EventRepository events;
@@ -128,9 +127,13 @@ public class EventService {
         return event;
     }
 
-    // DB는 마이크로초까지만 저장합니다. 요청에 그보다 작은 자리가 붙어 와도 시간을 바꾼 것으로 보지 않습니다.
+    // DB 드라이버는 마이크로초 아래 자리를 반올림해 저장합니다. 같은 방식으로 맞춰 비교해야 저장된 시각이 바뀐 때만 알립니다.
     private static boolean sameTime(Instant requested, Instant stored) {
-        return Duration.between(requested, stored).abs().compareTo(ONE_MICRO) < 0;
+        return micros(requested).equals(micros(stored));
+    }
+
+    private static Instant micros(Instant time) {
+        return time.plusNanos(500).truncatedTo(ChronoUnit.MICROS);
     }
 
     // 알림은 저장이 끝난 뒤에 나갑니다. 이미 끝난 일정은 기록을 고치는 것이라 알리지 않습니다.

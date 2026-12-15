@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executor;
+import kr.ac.jnu.choir.event.EventRepository;
 import kr.ac.jnu.choir.member.Member;
 import kr.ac.jnu.choir.member.MemberRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +71,7 @@ class EventPushTest {
     @Autowired FilterChainProxy security;
     @Autowired MemberRepository members;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EventRepository events;
     @Autowired ObjectMapper mapper;
     @MockitoBean WebPushGateway gateway;
     MockMvc mvc;
@@ -192,6 +194,15 @@ class EventPushTest {
         long id = create(input(START));
         update(id, input("정기연습 수정", "음악관", START.plusNanos(123), "REGULAR_REHEARSAL", null, false));
         verifySent(0);
+    }
+
+    // 반올림으로 저장된 시각이 바뀌는 경계에서는 알림도 나가야 저장된 시각과 맞습니다.
+    @Test void timeRoundedUpOnStorageSendsChange() throws Exception {
+        device("ACTIVE", "TENOR");
+        long id = create(input(START));
+        update(id, input("정기연습", "음악관", START.plusNanos(500), "REGULAR_REHEARSAL", null, false));
+        assertThat(events.findById(id).orElseThrow().getStartAt()).isEqualTo(START.plusNanos(1000));
+        verifySent(1);
     }
 
     @Test void cancellingSendsOnceAndRestoringSendsTheCurrentTime() throws Exception {
