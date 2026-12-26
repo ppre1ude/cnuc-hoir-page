@@ -43,7 +43,7 @@
 
 ### 회비 사용 내역
 
-- 표 `ledger_entry (occurred_on, kind, title, amount, memo, created_by, deleted_at ...)`와 `ledger_entry_log`. 마이그레이션 `V16__ledger_supplies.sql`.
+- 표 `ledger_entry (occurred_on, kind, title, amount, memo, created_by, deleted_at ...)`와 `ledger_entry_log`. 마이그레이션 `V17__ledger_supplies.sql`.
 - 한 줄은 날짜, 구분(수입, 지출), 내용, 금액(원, 1 이상), 메모다.
 - 잔액은 지운 줄을 뺀 모든 수입에서 모든 지출을 뺀 값이다. 처음 시작할 때의 남은 돈은 "이월" 같은 수입 한 줄로 적는다.
 - **고치기와 지우기에는 이유가 필요하다.** 고치기 전과 뒤, 한 사람, 시각, 이유가 기록(`ledger_entry_log`)에 남는다(README "기록은 바로잡을 수 있게"와 같은 원칙).
@@ -83,7 +83,7 @@
 ## 작업 순서
 
 1. 권한 두 개와 `Permissions.ofRoles`(서버 표와 테스트, 웹 타입).
-2. `V16`, 회비 서비스와 컨트롤러, 통합 테스트 `LedgerTest`.
+2. `V17`, 회비 서비스와 컨트롤러, 통합 테스트 `LedgerTest`.
 3. 비품 서비스와 컨트롤러, 통합 테스트 `SupplyTest`.
 4. 웹 회비 화면(단원, 운영진)과 테스트.
 5. 웹 비품 화면(단원, 운영진)과 테스트.

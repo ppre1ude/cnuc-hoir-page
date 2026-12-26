@@ -58,7 +58,7 @@
 
 ### 서버
 
-- 표 `calendar_feed (member_id PK, token UNIQUE, created_at)`. 마이그레이션 `V13__calendar_feed.sql`.
+- 표 `calendar_feed (member_id PK, token UNIQUE, created_at)`. 마이그레이션 `V14__calendar_feed.sql`.
 - `GET /api/v1/calendar-feed`: 내 열쇠. 없으면 `{"token":null}`. 승인된 단원만.
 - `POST /api/v1/calendar-feed`: 열쇠를 만들거나 바꾼다. `{"token":"..."}`.
 - `GET /api/v1/public/calendar/{token}.ics`: 로그인 없이 `text/calendar`. `SecurityConfig`에 이 경로의 GET만 연다.
@@ -78,7 +78,7 @@
 ## 작업 순서
 
 1. `IcsWriter`와 단위 테스트(바꾸기, 줄 접기).
-2. `V13`, `CalendarFeedService`, `CalendarFeedController`, `SecurityConfig`, 통합 테스트 `CalendarFeedTest`.
+2. `V14`, `CalendarFeedService`, `CalendarFeedController`, `SecurityConfig`, 통합 테스트 `CalendarFeedTest`.
 3. 웹 `calendarFeed.ts`, `CalendarSyncPage`, 라우트, 홈 링크와 테스트.
 4. 운영 문서와 용어 사전에 한 줄씩.
 

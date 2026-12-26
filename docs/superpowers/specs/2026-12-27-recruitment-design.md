@@ -77,7 +77,7 @@
 
 ### 서버
 
-- 표 `recruitment`, `recruit_application`. 질문과 답은 JSON 배열을 글로 저장한다. 마이그레이션 `V15__recruitment.sql`.
+- 표 `recruitment`, `recruit_application`. 질문과 답은 JSON 배열을 글로 저장한다. 마이그레이션 `V16__recruitment.sql`.
 - 공개: `GET /api/v1/public/recruitment`(지금의 모집 또는 `null`).
 - 지원자(`/api/v1/recruit/*`, 로그인 여부는 세션의 지원자 표시로 판단):
   - `POST /recruit/session`(구글 확인), `POST /recruit/logout`
@@ -98,7 +98,7 @@
 ## 작업 순서
 
 1. 권한 `MANAGE_RECRUITMENT`(서버 표와 테스트, 웹 타입).
-2. `V15`, 모집 CRUD와 지금의 모집 고르기, 통합 테스트.
+2. `V16`, 모집 CRUD와 지금의 모집 고르기, 통합 테스트.
 3. 지원자 세션, 지원서 내기와 고치기와 취소, 통합 테스트.
 4. 운영진의 지원서 목록, 상태, 발표, 삭제, 통합 테스트.
 5. 웹 `lib/api.ts` 경로 가리기, `recruit.ts`.

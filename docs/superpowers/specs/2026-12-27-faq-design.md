@@ -40,7 +40,7 @@
 
 ### 자료
 
-- 표 `faq (id, question, answer, published, sort_order, updated_by_member_id, created_at, updated_at)`. 마이그레이션 `V14__faq.sql`.
+- 표 `faq (id, question, answer, published, sort_order, updated_by_member_id, created_at, updated_at)`. 마이그레이션 `V15__faq.sql`.
 - 질문은 200자, 답은 5,000자까지다. 답은 줄바꿈을 그대로 보이고 주소는 링크가 된다(공지 본문과 같음).
 - 새 질문은 맨 아래에 붙는다.
 
@@ -68,7 +68,7 @@
 
 ## 작업 순서
 
-1. `V14`, `FaqService`, `FaqController`, `SecurityConfig`, 통합 테스트 `FaqTest`.
+1. `V15`, `FaqService`, `FaqController`, `SecurityConfig`, 통합 테스트 `FaqTest`.
 2. 웹 `faqs.ts`와 공개 `FaqList`, `/faq` 라우트, `PublicShell` 뽑기.
 3. 공개 머리글의 FAQ 링크.
 4. 운영진 `FaqManager`, `FaqForm`, 라우트 셋, 운영진 메뉴.
