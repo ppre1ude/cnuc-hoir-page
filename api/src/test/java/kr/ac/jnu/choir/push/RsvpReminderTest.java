@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -171,6 +172,27 @@ class RsvpReminderTest {
 
         reminder.remind();
         verifySent(1);
+    }
+
+    // 앞 일정의 알림을 보내는 사이에 운영진이 뒤 일정의 시간을 바꾼 경우입니다. 옛 시간으로 알리면 안 됩니다.
+    @Test void eventEditedMeanwhileIsSentLaterWithTheNewTime() throws Exception {
+        device(member("ACTIVE", "TENOR"));
+        long first = rehearsal(at(TODAY.plusDays(1), 10));
+        long second = rehearsal(at(TODAY.plusDays(1), 14));
+        doAnswer(sending -> {
+            jdbc.update("UPDATE event SET start_at = start_at + INTERVAL '2 hours', end_at = end_at + INTERVAL '2 hours', "
+                    + "updated_at = updated_at + INTERVAL '1 minute' WHERE id = ?", second);
+            return 201;
+        }).when(gateway).send(anyString(), anyString(), anyString(), anyString(), eq("rsvp-" + first));
+
+        reminder.remind();
+        verifySent(1);
+
+        reminder.remind();
+        ArgumentCaptor<String> payloads = ArgumentCaptor.forClass(String.class);
+        verify(gateway).send(anyString(), anyString(), anyString(), payloads.capture(), eq("rsvp-" + second));
+        assertThat(mapper.readTree(payloads.getValue()).path("body").asString()).contains("16:00~19:00");
+        verifySent(2);
     }
 
     // 배포하는 동안에는 서버 두 대가 같은 시각에 돕니다.
