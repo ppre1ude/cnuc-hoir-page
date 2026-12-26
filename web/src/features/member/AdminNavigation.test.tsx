@@ -19,3 +19,8 @@ test("사이트 관리자에게는 모든 메뉴가 보입니다", () => {
   renderWithSession(<AdminNavigation />, sessionFixture({ name: "관리자", admin: true }));
   expect(screen.getByRole("link", { name: "가입 승인" })).toBeInTheDocument();
 });
+
+test("운영진에게는 출석 통계 메뉴가 보입니다", () => {
+  renderWithSession(<AdminNavigation />, sessionFixture({ name: "수석", permissions: ["MANAGE_EVENTS", "VIEW_MINUTES"] }));
+  expect(screen.getByRole("link", { name: "출석 통계" })).toHaveAttribute("href", "/admin/attendance");
+});

@@ -3,7 +3,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MyAttendancePage } from "./MyAttendancePage";
 const getMyAttendance = vi.fn();
 vi.mock("./attendance", async (original) => ({ ...await original<typeof import("./attendance")>(), getMyAttendance: () => getMyAttendance() }));
-beforeEach(() => { getMyAttendance.mockReset(); });
+const getMyAttendanceSummary = vi.fn();
+vi.mock("./attendanceSummary", async (original) => ({ ...await original<typeof import("./attendanceSummary")>(), getMyAttendanceSummary: () => getMyAttendanceSummary() }));
+beforeEach(() => {
+  getMyAttendance.mockReset();
+  getMyAttendanceSummary.mockReset();
+  getMyAttendanceSummary.mockResolvedValue({ checkedIn: 0, late: 0, missed: 0 });
+});
 afterEach(cleanup);
 
 test("조회가 끝나기 전에는 출석 기록이 없다고 표시하지 않는다", () => {
@@ -53,4 +59,14 @@ test("출석 기록은 목록이고 각 줄은 일정 상세로 가는 링크다
   render(<MyAttendancePage />);
   expect(await screen.findByRole("list", { name: "일정별 출석 기록" })).toBeInTheDocument();
   expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/events/3");
+});
+
+test("제목 아래에 연습 출석 요약을 두고, 그 아래에 일정별 기록을 둔다", async () => {
+  getMyAttendanceSummary.mockResolvedValue({ checkedIn: 3, late: 1, missed: 0 });
+  getMyAttendance.mockResolvedValue([{ eventId: 3, eventTitle: "정기 연습", startAt: "2026-09-20T09:00:00Z", status: "CHECKED_IN", checkInOpen: false }]);
+  render(<MyAttendancePage />);
+  const list = await screen.findByRole("list", { name: "일정별 출석 기록" });
+  const summary = screen.getByRole("region", { name: "연습 출석 요약" });
+  expect(await screen.findByText("100%")).toBeInTheDocument();
+  expect(summary.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });

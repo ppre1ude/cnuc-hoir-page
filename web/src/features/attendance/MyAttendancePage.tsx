@@ -5,6 +5,7 @@ import ui from "../../components/ui/ui.module.css";
 
 import { useEffect, useState } from "react";
 import { attendanceDate, attendanceTone, getMyAttendance, memberAttendanceLabel, type AttendanceState } from "./attendance";
+import { AttendanceSummaryPanel } from "./AttendanceSummaryPanel";
 import styles from "./MyAttendancePage.module.css";
 
 export function MyAttendancePage() {
@@ -20,6 +21,7 @@ export function MyAttendancePage() {
   }, [retry]);
   return <main id="member-content" tabIndex={-1} className={ui.readingPage}>
     <PageHeader title="내 출석 기록" />
+    <AttendanceSummaryPanel />
     {error && <Feedback tone="error">{error} <Button variant="secondary" onClick={() => { setError(""); setLoaded(false); setRetry((value) => value + 1); }}>다시 시도</Button></Feedback>}
     {!loaded && !error && <List><SkeletonRows count={4} label="출석 기록을 불러오는 중입니다." /></List>}
     {loaded && items.length === 0 && !error && <List><Row><p className={ui.muted}>출석 기록이 없습니다.</p></Row></List>}
