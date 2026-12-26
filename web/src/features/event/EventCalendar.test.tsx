@@ -343,6 +343,13 @@ describe("일정 중심 단원 화면", () => {
       .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
+  it("다가오는 내 일정에서 캘린더 연결 화면으로 갈 수 있다", async () => {
+    renderWithSession(<EventCalendar />);
+    const list = screen.getByRole("region", { name: "다가오는 내 일정" });
+    expect(within(list).getByRole("link", { name: "내 캘린더에 연결" })).toHaveAttribute("href", "/calendar-sync");
+    await within(list).findByRole("button", { name: /정기 연습/ });
+  });
+
   it("달을 바꾸면 행사만 다시 받고 세션은 다시 받지 않는다", async () => {
     // 행사·공지·출석 요청은 모두 목이므로 fetch가 불리면 세션 요청입니다.
     const fetch = vi.spyOn(globalThis, "fetch");

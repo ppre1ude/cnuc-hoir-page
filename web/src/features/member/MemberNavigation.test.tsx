@@ -23,6 +23,12 @@ test("메뉴는 홈, 공지, 내 출석, 자료실 순서이고 일정 상세에
   expect(screen.getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
 });
 
+test("홈에서 들어가는 캘린더 연결 화면에서도 홈이 켜집니다", () => {
+  nav.pathname = "/calendar-sync";
+  renderWithSession(<MemberNavigation />, sessionFixture());
+  expect(screen.getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
+});
+
 test("세션을 기다리는 동안에도 로고와 로그아웃을 보여 줍니다", () => {
   vi.mocked(getSession).mockReturnValue(new Promise(() => undefined));
   render(<SessionProvider><MemberNavigation /></SessionProvider>);

@@ -349,7 +349,7 @@ export function EventCalendar() {
       </section>
       {/* 달력이 어느 달을 보든, 오늘부터 2주 안에 내가 가야 하고 응답할 일정을 모아 둡니다. */}
       <section aria-label="다가오는 내 일정" className={`${styles.card} ${styles.list}`}>
-        <div className={styles.sectionHeader}><h2>다가오는 내 일정</h2></div>
+        <div className={styles.sectionHeader}><h2>다가오는 내 일정</h2><Link href="/calendar-sync">내 캘린더에 연결 <span aria-hidden="true">→</span></Link></div>
         {(rsvpError || upcomingRsvpError) && <Feedback tone="error">{rsvpError || upcomingRsvpError} <Button variant="secondary" type="button" onClick={() => {
           if (rsvpError) { setRsvpError(""); setRsvpRetry((value) => value + 1); }
           if (upcomingRsvpError) { setUpcomingRsvpError(""); setUpcomingRetry((value) => value + 1); }

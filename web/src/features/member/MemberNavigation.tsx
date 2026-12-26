@@ -16,6 +16,9 @@ const links = [
   { href: "/resources", label: "자료실" },
 ];
 
+// 홈에서 들어가는 화면입니다. 이 화면에서도 메뉴의 홈을 켜 둡니다.
+const homeChild = (pathname: string) => pathname.startsWith("/events/") || pathname === "/calendar-sync";
+
 export function MemberNavigation() {
   const { session } = useSessionState();
   const pathname = usePathname();
@@ -43,7 +46,7 @@ export function MemberNavigation() {
       </Link>
       <nav className={styles.nav} aria-label="단원 메뉴">
         {links.map((link) => <Link key={link.href} href={link.href}
-          aria-current={pathname === link.href || link.href === "/dashboard" && pathname.startsWith("/events/") ? "page" : undefined}>
+          aria-current={pathname === link.href || link.href === "/dashboard" && homeChild(pathname) ? "page" : undefined}>
           {link.label}
         </Link>)}
         {isStaff(session) && <Link href="/admin/events" aria-current={pathname.startsWith("/admin/") ? "page" : undefined}>운영진</Link>}
