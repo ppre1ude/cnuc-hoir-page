@@ -36,7 +36,7 @@ class PermissionsTest {
 
     @Test void vicePresidentApprovesAndRunsRehearsalsButCannotAssignRoles() {
         var permissions = Permissions.of(false, MemberType.ACTIVE, List.of(Role.VICE_PRESIDENT));
-        assertThat(permissions).isEqualTo(EnumSet.of(Permission.APPROVE_APPLICATIONS, Permission.MANAGE_FULL_REHEARSALS,
+        assertThat(permissions).isEqualTo(EnumSet.of(Permission.APPROVE_APPLICATIONS, Permission.MANAGE_RECRUITMENT, Permission.MANAGE_FULL_REHEARSALS,
                 Permission.MANAGE_PART_REHEARSALS, Permission.MANAGE_PART_ATTENDANCE, Permission.MANAGE_EVENTS,
                 Permission.WRITE_MINUTES, Permission.VIEW_MEMBERS, Permission.VIEW_MINUTES));
     }

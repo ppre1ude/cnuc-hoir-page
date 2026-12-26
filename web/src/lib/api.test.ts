@@ -192,3 +192,14 @@ test("로그인과 로그아웃 뒤에는 토큰을 새로 받습니다", async 
   await apiRequest("/a", { method: "PUT" });
   expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/auth/csrf"))).toHaveLength(2);
 });
+
+// 입단 지원과 공개 화면은 단원이 아닌 사람이 씁니다. 401을 받아도 단원 로그인 화면으로 보내지 않습니다.
+test.each(["/recruit/me", "/public/recruitment"])("%s의 401과 승인 필요 403은 화면을 옮기지 않습니다", async (path) => {
+  const replace = vi.fn();
+  vi.stubGlobal("window", { location: { origin: "https://choir.example", pathname: "/apply", search: "", hash: "", replace } });
+  respond(401, { code: "RECRUIT_LOGIN_REQUIRED", message: "구글 계정으로 로그인해 주세요." });
+  await expect(apiRequest(path, { cache: "no-store" })).rejects.toMatchObject({ status: 401, code: "RECRUIT_LOGIN_REQUIRED" });
+  respond(403, { code: "APPROVAL_REQUIRED", message: "승인 필요" });
+  await expect(apiRequest(path, { cache: "no-store" })).rejects.toMatchObject({ status: 403 });
+  expect(replace).not.toHaveBeenCalled();
+});

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { choirChannels } from "./choirProfile";
 import { SandLanding } from "./SandLanding";
@@ -18,6 +18,11 @@ function stubStackedMedia(matches: boolean) {
   return { change(next: boolean) { media.matches = next; for (const listener of [...listeners]) listener(); } };
 }
 
+// 포털에 게시된 모집이 있는지에 따라 지원 버튼이 갈 곳이 달라집니다. 기본은 모집이 없는 상태입니다.
+const getCurrentRecruitment = vi.hoisted(() => vi.fn());
+vi.mock("../recruit/recruit", () => ({ getCurrentRecruitment: () => getCurrentRecruitment() }));
+vi.mock("../faq/faqs", () => ({ getPublicFaqs: async () => [] }));
+
 // 마크업 검사는 엔진이 시작하기 전, 곧 자바스크립트가 없을 때와 같은 문서를 봅니다. 엔진 검사에서만 실제 엔진을 켭니다.
 const engine = vi.hoisted(() => ({ real: false }));
 vi.mock("./sand/stage", async (importOriginal) => {
@@ -27,6 +32,8 @@ vi.mock("./sand/stage", async (importOriginal) => {
 
 beforeEach(() => {
   engine.real = false;
+  getCurrentRecruitment.mockReset();
+  getCurrentRecruitment.mockResolvedValue(null);
   // jsdom에는 캔버스가 없습니다. 엔진은 입자 없이 장면 넘김만 합니다.
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
@@ -86,6 +93,14 @@ describe("SandLanding", () => {
     const apply = within(container.querySelector("header")!).getByRole("link", { name: /지원하기/, hidden: true });
     expect(apply).toHaveAttribute("href", choirChannels.application);
     expect(apply).toHaveAttribute("target", "_blank");
+  });
+
+  it("포털에 게시된 모집이 있으면 마지막 장면의 지원 버튼이 지원 페이지로 간다", async () => {
+    getCurrentRecruitment.mockResolvedValue({ id: 3, title: "6기 단원 모집", opensAt: "2027-03-02T09:00:00Z", closesAt: "2027-03-12T14:59:00Z", state: "OPEN", intro: "" });
+    render(<SandLanding />);
+    const join = screen.getByRole("region", { name: "함께 노래해요." });
+    await waitFor(() => expect(within(join).getByRole("link", { name: "지원서 작성하기" })).toHaveAttribute("href", "/apply"));
+    expect(within(join).getByRole("link", { name: "지원서 작성하기" })).not.toHaveAttribute("target");
   });
 
   it("머리글에서 무대 페이지로 갈 수 있다", () => {

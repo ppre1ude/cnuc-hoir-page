@@ -7,6 +7,7 @@ public enum Permission {
     REVOKE_ACCESS,               // 접근 해제
     MANAGE_ALLOWLIST,            // 자동 승인 명단
     APPROVE_APPLICATIONS,        // 가입 승인·반려, 1회용 링크 발급
+    MANAGE_RECRUITMENT,          // 입단 모집 만들기, 지원서 보기와 결과 발표
     MANAGE_FULL_REHEARSALS,      // 전체연습 개최·수정
     MANAGE_PART_REHEARSALS,      // 모든 파트의 파트연습 개최·수정
     MANAGE_PART_ATTENDANCE,      // 모든 파트의 파트연습 응답 집계와 출석 관리

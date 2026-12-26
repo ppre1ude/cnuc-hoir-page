@@ -30,6 +30,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.HEAD, "/api/v1/public/calendar/*").permitAll()
                 // 자주 묻는 질문은 게시한 것만 로그인 없이 보입니다.
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/faqs").permitAll()
+                // 입단 지원자는 단원이 아닙니다. 구글로 확인한 지원자 세션은 지원 주소 안에서 따로 검사합니다.
+                .requestMatchers(HttpMethod.GET, "/api/v1/public/recruitment").permitAll()
+                .requestMatchers("/api/v1/recruit/**").permitAll()
                 // 알림 설정값은 비밀이 아니고, 끄기는 로그인이 풀린 기기에서도 되어야 합니다.
                 .requestMatchers(HttpMethod.GET, "/api/v1/push/config").permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/push/subscriptions").permitAll()

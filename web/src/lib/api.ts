@@ -46,6 +46,10 @@ const remembered = new Map<string, { at: number; promise: Promise<unknown> }>();
 
 export function clearRequestCache(): void { remembered.clear(); }
 
+// 단원이 아닌 사람도 쓰는 경로입니다. 로그인 자체(/auth/), 로그인 없이 보는 공개(/public/), 입단 지원(/recruit/)에서는
+// 401이나 승인 필요 403을 받아도 단원 로그인 화면으로 보내지 않고, 부른 화면이 스스로 처리합니다.
+const anonymousPaths = ["/auth/", "/public/", "/recruit/"];
+
 export function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
   // 세션 확인(/auth/me)은 provider가 스스로 기억하고, 권한이 바뀌었을 때는 반드시 새로 받아야 합니다.
@@ -106,7 +110,7 @@ async function send<T>(path: string, init: RequestInit | undefined, method: stri
       forgetCsrfToken();
       return send<T>(path, init, method, true);
     }
-    if (typeof window !== "undefined" && !path.startsWith("/auth/")) {
+    if (typeof window !== "undefined" && !anonymousPaths.some((prefix) => path.startsWith(prefix))) {
       if (response.status === 401) redirectTo(loginPath(window.location));
       if (response.status === 403 && error.code === "APPROVAL_REQUIRED") redirectTo("/application-status");
     }

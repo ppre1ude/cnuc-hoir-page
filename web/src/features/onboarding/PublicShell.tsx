@@ -9,7 +9,7 @@ import styles from "./PublicShell.module.css";
  * 글꼴은 페이지 파일만 불러올 수 있어(next/font) 글꼴 변수 클래스를 font로 받습니다.
  */
 export function PublicShell({ font, current, reading = false, children }: {
-  font: string; current: "stage" | "faq"; reading?: boolean; children: ReactNode;
+  font: string; current: "stage" | "faq" | "apply"; reading?: boolean; children: ReactNode;
 }) {
   return (
     <div className={`${font} ${styles.page}`}>

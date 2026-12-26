@@ -30,3 +30,11 @@ test("운영진에게는 공지 관리 다음에 FAQ 관리 메뉴가 보입니�
   expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["공지 관리", "FAQ 관리", "일정 관리", "출석 통계"]);
   expect(screen.getByRole("link", { name: "FAQ 관리" })).toHaveAttribute("href", "/admin/faqs");
 });
+
+test("모집 관리 메뉴는 단장과 부단장에게만 보입니다", () => {
+  renderWithSession(<AdminNavigation />, sessionFixture({ name: "부단장", permissions: ["MANAGE_EVENTS", "MANAGE_RECRUITMENT", "VIEW_MINUTES"] }));
+  expect(screen.getByRole("link", { name: "모집 관리" })).toHaveAttribute("href", "/admin/recruitments");
+  cleanup();
+  renderWithSession(<AdminNavigation />, sessionFixture({ name: "수석", permissions: ["MANAGE_EVENTS", "VIEW_MINUTES"] }));
+  expect(screen.queryByRole("link", { name: "모집 관리" })).not.toBeInTheDocument();
+});

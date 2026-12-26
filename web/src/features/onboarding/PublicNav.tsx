@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import { ActionLink, Button } from "../../components/ui";
 import { getPublicFaqs } from "../faq/faqs";
-import { choirChannels } from "./choirProfile";
+import { useApplyLink } from "../recruit/useApplyLink";
 import styles from "./PublicNav.module.css";
 
 /** 공개 메인과 공개 페이지 머리글의 링크 묶음. 데스크톱은 한 줄로 펼치고, 휴대폰은 메뉴 버튼으로 여는 popover입니다. */
-export function PublicNav({ current }: { current?: "stage" | "faq" }) {
+export function PublicNav({ current }: { current?: "stage" | "faq" | "apply" }) {
+  // 지원 페이지 안에서는 확인을 기다리지 않고 지원 페이지를 가리킵니다.
+  const link = useApplyLink();
+  const apply = current === "apply" ? { href: "/apply", external: false } : link;
   // FAQ 링크는 게시된 질문이 있을 때만 둡니다. 질문이 없는데 링크가 있으면 눌러서 빈 페이지를 보게 됩니다.
   const [hasFaq, setHasFaq] = useState(false);
   useEffect(() => {
@@ -28,7 +31,8 @@ export function PublicNav({ current }: { current?: "stage" | "faq" }) {
       <nav id="public-nav" popover="auto" aria-label="메뉴" className={styles.menu}>
         <ActionLink variant="secondary" href="/stage" aria-current={current === "stage" ? "page" : undefined}>무대</ActionLink>
         {(hasFaq || current === "faq") && <ActionLink variant="secondary" href="/faq" aria-current={current === "faq" ? "page" : undefined}>FAQ</ActionLink>}
-        <ActionLink href={choirChannels.application} target="_blank" rel="noopener noreferrer" data-public-nav="apply">지원하기</ActionLink>
+        <ActionLink href={apply.href} {...(apply.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          data-public-nav="apply" aria-current={current === "apply" ? "page" : undefined}>지원하기</ActionLink>
         <ActionLink variant="secondary" href="/login">단원 로그인</ActionLink>
       </nav>
     </div>

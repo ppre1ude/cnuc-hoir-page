@@ -12,7 +12,8 @@ import kr.ac.jnu.choir.member.Role;
 public final class Permissions {
     private static final Set<Permission> STAFF = EnumSet.of(Permission.MANAGE_EVENTS, Permission.WRITE_MINUTES,
             Permission.VIEW_MEMBERS);
-    private static final Set<Permission> VICE_PRESIDENT = EnumSet.of(Permission.APPROVE_APPLICATIONS,
+    // 지원서에는 연락처가 있어 모집 관리는 가입 승인과 같은 단장·부단장에게만 엽니다.
+    private static final Set<Permission> VICE_PRESIDENT = EnumSet.of(Permission.APPROVE_APPLICATIONS, Permission.MANAGE_RECRUITMENT,
             Permission.MANAGE_FULL_REHEARSALS, Permission.MANAGE_PART_REHEARSALS, Permission.MANAGE_PART_ATTENDANCE);
     private static final Set<Permission> PRESIDENT = EnumSet.of(Permission.MANAGE_ROLES, Permission.REVOKE_ACCESS,
             Permission.MANAGE_ALLOWLIST);
