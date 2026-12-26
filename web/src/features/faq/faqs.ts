@@ -13,10 +13,12 @@ export function forgetPublicFaqs(): void { remembered = null; }
 
 export function getPublicFaqs(): Promise<Faq[]> {
   if (remembered && Date.now() - remembered.at < REMEMBER_MS) return remembered.promise;
-  const promise = fetch("/api/v1/public/faqs", { cache: "no-store" }).then((response) => {
+  const request = (): Promise<Faq[]> => fetch("/api/v1/public/faqs", { cache: "no-store" }).then((response) => {
     if (!response.ok) throw new Error("자주 묻는 질문을 받지 못했습니다.");
     return response.json() as Promise<Faq[]>;
   });
+  // 잠든 서버가 깨어나는 사이 첫 요청이 중계에서 끊기는 일이 있어, 받지 못하면 곧바로 한 번 더 받습니다.
+  const promise = request().catch(() => request());
   remembered = { at: Date.now(), promise };
   promise.catch(() => { if (remembered?.promise === promise) remembered = null; });
   return promise;

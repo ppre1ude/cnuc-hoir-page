@@ -42,8 +42,15 @@ public class RecruitApplicationService {
 
     // 처음이면 내고, 이미 냈으면 고칩니다. 지금의 모집이 접수 중일 때만 됩니다.
     @Transactional
-    public Application submit(Applicant applicant, String name, String phone, List<String> answers, boolean consent) {
+    public Application submit(Applicant applicant, String name, String phone, List<String> questions, List<String> answers,
+            boolean consent) {
         Recruitment recruitment = openRecruitment();
+        // 지원서가 아직 없으면 운영진이 질문을 바꿀 수 있습니다. 지원자가 폼을 연 뒤 질문이 바뀌었으면 그 폼으로 쓴 답은
+        // 다른 질문 아래에 붙으므로, 폼이 보여 준 질문이 지금의 질문과 같을 때만 받습니다.
+        if (!recruitment.questions().equals(questions)) {
+            throw new ApiException(HttpStatus.CONFLICT, "QUESTIONS_CHANGED",
+                    "질문이 바뀌었습니다. 쓴 답을 복사해 둔 뒤 페이지를 새로 고쳐 다시 작성해 주세요.");
+        }
         List<String> stripped = answers.stream().map(String::strip).toList();
         if (!consent || stripped.size() != recruitment.questions().size() || stripped.stream().anyMatch(String::isEmpty)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_APPLICATION",
@@ -65,9 +72,14 @@ public class RecruitApplicationService {
     @Transactional
     public void withdraw(Applicant applicant) {
         Recruitment recruitment = openRecruitment();
-        int deleted = jdbc.update("DELETE FROM recruit_application WHERE recruitment_id = ? AND google_subject = ?",
-                recruitment.id(), applicant.subject());
-        if (deleted == 0) throw notFound();
+        // 결과가 이미 발표된 지원서는 취소하지 못합니다. 취소한 뒤 다시 내면 발표된 결과가 사라지기 때문입니다.
+        int deleted = jdbc.update("DELETE FROM recruit_application WHERE recruitment_id = ? AND google_subject = ? "
+                + "AND published_status = 'SUBMITTED'", recruitment.id(), applicant.subject());
+        if (deleted > 0) return;
+        if (mine(applicant, recruitment.id()).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "APPLICATION_DECIDED", "결과가 발표된 지원서는 취소할 수 없습니다.");
+        }
+        throw notFound();
     }
 
     // 모집 행을 잠가, 운영진이 마감 시각이나 질문을 고치는 요청과 엇갈리지 않게 합니다.

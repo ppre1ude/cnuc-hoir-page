@@ -99,3 +99,15 @@ test("게시한 모집은 초안으로 내릴 수 있고, 지원서가 없으면
   await waitFor(() => expect(nav.pushed).toEqual(["/admin/recruitments?done=deleted"]));
   expect(api.deleteRecruitment).toHaveBeenCalledWith(3);
 });
+
+// 한 줄 칸에서 Enter를 치면 브라우저가 첫 저장 버튼을 누른 것으로 봅니다. 질문을 적다가 쓰다 만 모집이 저장되지 않게 막습니다.
+test("한 줄 칸에서 Enter를 쳐도 폼을 내지 않고, 여러 줄 칸과 버튼의 Enter는 그대로 둔다", () => {
+  render(<RecruitmentForm />);
+  fireEvent.click(screen.getByRole("button", { name: "질문 더하기" }));
+  // preventDefault를 부르면 fireEvent가 false를 돌려줍니다.
+  expect(fireEvent.keyDown(screen.getByLabelText("질문 1"), { key: "Enter" })).toBe(false);
+  expect(fireEvent.keyDown(screen.getByLabelText("제목"), { key: "Enter" })).toBe(false);
+  expect(fireEvent.keyDown(screen.getByLabelText("모집 안내문"), { key: "Enter" })).toBe(true);
+  expect(fireEvent.keyDown(screen.getByRole("button", { name: "게시하기" }), { key: "Enter" })).toBe(true);
+  expect(fireEvent.keyDown(screen.getByLabelText("질문 1"), { key: "a" })).toBe(true);
+});

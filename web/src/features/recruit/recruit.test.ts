@@ -26,3 +26,14 @@ test("상태 이름은 용어 사전의 말을 쓴다", () => {
   expect(applicationStatusLabel).toEqual({ SUBMITTED: "접수 완료", FIRST_PASSED: "1차 합격", ACCEPTED: "최종 합격", REJECTED: "불합격" });
   expect(recruitStateLabel).toEqual({ UPCOMING: "예정", OPEN: "접수 중", CLOSED: "마감" });
 });
+
+test("지금의 모집을 받지 못하면 곧바로 한 번 더 받고, 그래도 안 되면 실패로 알린다", async () => {
+  apiRequest.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({ recruitment: null });
+  await expect(getCurrentRecruitment()).resolves.toBeNull();
+  expect(apiRequest).toHaveBeenCalledTimes(2);
+
+  apiRequest.mockReset();
+  apiRequest.mockRejectedValue(new TypeError("Failed to fetch"));
+  await expect(getCurrentRecruitment()).rejects.toThrow();
+  expect(apiRequest).toHaveBeenCalledTimes(2);
+});

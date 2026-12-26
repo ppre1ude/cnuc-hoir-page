@@ -151,13 +151,27 @@ class RecruitmentFlowTest {
         return session;
     }
 
-    private String application(String name, String phone, boolean consent, String... answers) {
-        return mapper.writeValueAsString(mapper.createObjectNode().put("name", name).put("phone", phone).put("consent", consent)
-                .set("answers", mapper.valueToTree(List.of(answers))));
+    // questions는 지원 폼이 보여 준 질문입니다. 서버는 지금의 질문과 같을 때만 답을 받습니다.
+    private String application(List<String> questions, String name, String phone, boolean consent, String... answers) {
+        var body = mapper.createObjectNode().put("name", name).put("phone", phone).put("consent", consent);
+        body.set("questions", mapper.valueToTree(questions));
+        body.set("answers", mapper.valueToTree(List.of(answers)));
+        return mapper.writeValueAsString(body);
+    }
+
+    // 폼은 /recruit/me가 준 질문으로 그립니다. 지원자로 로그인하지 않았거나 모집이 없으면 질문도 없습니다.
+    private List<String> shownQuestions(MockHttpSession applicant) throws Exception {
+        MockHttpServletResponse response = mvc.perform(get("/api/v1/recruit/me").session(applicant)).andReturn().getResponse();
+        List<String> questions = new java.util.ArrayList<>();
+        if (response.getStatus() != 200) return questions;
+        JsonNode recruitment = json(response).get("recruitment");
+        if (recruitment != null && !recruitment.isNull()) recruitment.get("questions").forEach((question) -> questions.add(question.asText()));
+        return questions;
     }
 
     private MockHttpServletResponse apply(MockHttpSession applicant, String... answers) throws Exception {
-        return send(put("/api/v1/recruit/application"), applicant, application("지원자", "010-1234-5678", true, answers));
+        return send(put("/api/v1/recruit/application"), applicant,
+                application(shownQuestions(applicant), "지원자", "010-1234-5678", true, answers));
     }
 
     private JsonNode current() throws Exception {
@@ -267,13 +281,14 @@ class RecruitmentFlowTest {
 
         jdbc.update("UPDATE recruitment SET opens_at = ? WHERE id = ?", Timestamp.from(now.minus(DAY)), upcoming);
         String path = "/api/v1/recruit/application";
-        assertThat(send(put(path), applicant, application("지원자", "010-1234-5678", false, "동기")).getStatus()).isEqualTo(400);
-        assertThat(send(put(path), applicant, application(" ", "010-1234-5678", true, "동기")).getStatus()).isEqualTo(400);
-        assertThat(send(put(path), applicant, application("지원자", " ", true, "동기")).getStatus()).isEqualTo(400);
-        assertThat(send(put(path), applicant, application("지원자", "010-1234-5678", true)).getStatus()).isEqualTo(400);
-        assertThat(send(put(path), applicant, application("지원자", "010-1234-5678", true, "동기", "남는 답")).getStatus()).isEqualTo(400);
-        assertThat(send(put(path), applicant, application("지원자", "010-1234-5678", true, "  ")).getStatus()).isEqualTo(400);
-        assertThat(send(put(path), applicant, application("지원자", "010-1234-5678", true, "가".repeat(2001))).getStatus()).isEqualTo(400);
+        List<String> one = List.of("지원 동기");
+        assertThat(send(put(path), applicant, application(one, "지원자", "010-1234-5678", false, "동기")).getStatus()).isEqualTo(400);
+        assertThat(send(put(path), applicant, application(one, " ", "010-1234-5678", true, "동기")).getStatus()).isEqualTo(400);
+        assertThat(send(put(path), applicant, application(one, "지원자", " ", true, "동기")).getStatus()).isEqualTo(400);
+        assertThat(send(put(path), applicant, application(one, "지원자", "010-1234-5678", true)).getStatus()).isEqualTo(400);
+        assertThat(send(put(path), applicant, application(one, "지원자", "010-1234-5678", true, "동기", "남는 답")).getStatus()).isEqualTo(400);
+        assertThat(send(put(path), applicant, application(one, "지원자", "010-1234-5678", true, "  ")).getStatus()).isEqualTo(400);
+        assertThat(send(put(path), applicant, application(one, "지원자", "010-1234-5678", true, "가".repeat(2001))).getStatus()).isEqualTo(400);
         assertThat(read("/api/v1/admin/recruitments/" + upcoming + "/applications", staff)).isEmpty();
 
         assertThat(apply(applicant, "동기").getStatus()).isEqualTo(200);
@@ -376,5 +391,120 @@ class RecruitmentFlowTest {
         assertThat(read(path + "/applications", staff)).isEmpty();
         assertThat(send(delete(path), staff, null).getStatus()).isEqualTo(204);
         assertThat(status(path, staff)).isEqualTo(404);
+    }
+
+    // 지원서가 아직 없으면 질문이 잠기지 않습니다. 그사이 질문이 바뀌면 옛 폼으로 쓴 답은 다른 질문 아래에 붙으므로 받지 않습니다.
+    @Test void rejectsAnswersWrittenForQuestionsThatChanged() throws Exception {
+        long id = open("지원 동기", "노래 경험");
+        MockHttpSession applicant = applicant("한별");
+        List<String> seen = shownQuestions(applicant);
+        assertThat(seen).containsExactly("지원 동기", "노래 경험");
+        assertThat(send(put("/api/v1/admin/recruitments/" + id), staff,
+                recruitment("6기 단원 모집", now.minus(DAY), now.plus(DAY), true, List.of("노래 경험", "지원 동기"))).getStatus()).isEqualTo(200);
+
+        String path = "/api/v1/recruit/application";
+        MockHttpServletResponse stale = send(put(path), applicant, application(seen, "지원자", "010-1234-5678", true, "동기", "경험"));
+        assertThat(stale.getStatus()).isEqualTo(409);
+        assertThat(stale.getContentAsString(StandardCharsets.UTF_8)).contains("QUESTIONS_CHANGED");
+        assertThat(read("/api/v1/admin/recruitments/" + id + "/applications", staff)).isEmpty();
+        // 폼이 본 질문을 보내지 않은 요청도 받지 않습니다.
+        assertThat(send(put(path), applicant, "{\"name\":\"지원자\",\"phone\":\"010-1234-5678\",\"consent\":true,\"answers\":[\"경험\",\"동기\"]}")
+                .getStatus()).isEqualTo(400);
+
+        // 새 질문을 보고 다시 쓰면 그 순서대로 저장됩니다.
+        assertThat(apply(applicant, "경험", "동기").getStatus()).isEqualTo(200);
+        assertThat(read("/api/v1/recruit/me", applicant).get("application").get("answers").toString()).isEqualTo("[\"경험\",\"동기\"]");
+    }
+
+    // 접수 중에 결과를 미리 발표한 드문 경우입니다. 지원자가 고치거나 취소한 뒤 다시 내서 발표된 결과를 지울 수 없습니다.
+    @Test void publishedResultsCannotBeUndoneByTheApplicant() throws Exception {
+        long id = open("지원 동기");
+        MockHttpSession applicant = applicant("한별");
+        assertThat(apply(applicant, "동기").getStatus()).isEqualTo(200);
+        String applications = "/api/v1/admin/recruitments/" + id + "/applications";
+        long applicationId = read(applications, staff).get(0).get("id").asLong();
+        assertThat(send(put(applications + "/" + applicationId + "/status"), staff, "{\"status\":\"REJECTED\"}").getStatus()).isEqualTo(204);
+        assertThat(send(post("/api/v1/admin/recruitments/" + id + "/results"), staff, null).getStatus()).isEqualTo(204);
+
+        MockHttpServletResponse edited = apply(applicant, "고친 동기");
+        assertThat(edited.getStatus()).isEqualTo(409);
+        assertThat(edited.getContentAsString(StandardCharsets.UTF_8)).contains("APPLICATION_DECIDED");
+        MockHttpServletResponse withdrawn = send(delete("/api/v1/recruit/application"), applicant, null);
+        assertThat(withdrawn.getStatus()).isEqualTo(409);
+        assertThat(withdrawn.getContentAsString(StandardCharsets.UTF_8)).contains("APPLICATION_DECIDED");
+
+        JsonNode mine = read("/api/v1/recruit/me", applicant).get("application");
+        assertThat(mine.get("status").asText()).isEqualTo("REJECTED");
+        assertThat(mine.get("answers").toString()).isEqualTo("[\"동기\"]");
+        assertThat(read(applications, staff)).hasSize(1);
+    }
+
+    // 지원 주소는 필터에서 열려 있어도 쓰기에는 CSRF 토큰이 필요합니다.
+    @Test void applicantWritesNeedACsrfToken() throws Exception {
+        open("지원 동기");
+        MockHttpSession applicant = applicant("한별");
+        String body = application(List.of("지원 동기"), "지원자", "010-1234-5678", true, "동기");
+        assertThat(mvc.perform(put("/api/v1/recruit/application").session(applicant).contentType("application/json").content(body))
+                .andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(read("/api/v1/recruit/me", applicant).get("application").isNull()).isTrue();
+        assertThat(apply(applicant, "동기").getStatus()).isEqualTo(200);
+        assertThat(mvc.perform(delete("/api/v1/recruit/application").session(applicant)).andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(mvc.perform(post("/api/v1/recruit/logout").session(applicant)).andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(mvc.perform(post("/api/v1/recruit/session").session(new MockHttpSession()).contentType("application/json")
+                .content("{\"credential\":\"credential\"}")).andReturn().getResponse().getStatus()).isEqualTo(403);
+        // 토큰 없이 보낸 취소와 로그아웃은 아무것도 바꾸지 못했습니다.
+        assertThat(read("/api/v1/recruit/me", applicant).get("application").get("answers").toString()).isEqualTo("[\"동기\"]");
+    }
+
+    // 지원서에는 연락처가 있습니다. 직책이 있어도 단장과 부단장이 아니면 어느 관리 주소도 열리지 않습니다.
+    @Test void otherStaffReachNoRecruitmentAddress() throws Exception {
+        long id = open("지원 동기");
+        assertThat(apply(applicant("한별"), "동기").getStatus()).isEqualTo(200);
+        String path = "/api/v1/admin/recruitments/" + id;
+        long applicationId = read(path + "/applications", staff).get(0).get("id").asLong();
+        String input = recruitment("바꾼 제목", now.minus(DAY), now.plus(DAY), true, List.of("지원 동기"));
+        for (String role : new String[] { "SECTION_LEAD", "TREASURER" }) {
+            MockHttpSession other = session(member(role, role, false));
+            assertThat(status(path, other)).as(role).isEqualTo(403);
+            MockHttpServletResponse list = mvc.perform(get(path + "/applications").session(other)).andReturn().getResponse();
+            assertThat(list.getStatus()).as(role).isEqualTo(403);
+            assertThat(list.getContentAsString(StandardCharsets.UTF_8)).doesNotContain("010-1234-5678", "@gmail.com");
+            assertThat(send(post("/api/v1/admin/recruitments"), other, input).getStatus()).as(role).isEqualTo(403);
+            assertThat(send(put(path), other, input).getStatus()).as(role).isEqualTo(403);
+            assertThat(send(put(path + "/applications/" + applicationId + "/status"), other, "{\"status\":\"ACCEPTED\"}").getStatus()).as(role).isEqualTo(403);
+            assertThat(send(post(path + "/results"), other, null).getStatus()).as(role).isEqualTo(403);
+            assertThat(send(delete(path + "/applications/" + applicationId), other, null).getStatus()).as(role).isEqualTo(403);
+            assertThat(send(delete(path + "/applications"), other, null).getStatus()).as(role).isEqualTo(403);
+            assertThat(send(delete(path), other, null).getStatus()).as(role).isEqualTo(403);
+        }
+        JsonNode kept = read(path + "/applications", staff);
+        assertThat(kept).hasSize(1);
+        assertThat(kept.get(0).get("status").asText()).isEqualTo("SUBMITTED");
+        assertThat(read(path, staff).get("title").asText()).isEqualTo("6기 단원 모집");
+    }
+
+    // 접수 기간 안이어도 게시하지 않은 모집은 지원자에게 보이지 않고 지원서도 받지 않습니다.
+    @Test void draftsInsideThePeriodTakeNoApplications() throws Exception {
+        create("초안 모집", now.minus(DAY), now.plus(DAY), false, "초안의 질문");
+        MockHttpSession applicant = applicant("한별");
+        JsonNode me = read("/api/v1/recruit/me", applicant);
+        assertThat(me.get("recruitment").isNull()).isTrue();
+        assertThat(me.toString()).doesNotContain("초안 모집", "초안의 질문");
+        MockHttpServletResponse refused = send(put("/api/v1/recruit/application"), applicant,
+                application(List.of("초안의 질문"), "지원자", "010-1234-5678", true, "동기"));
+        assertThat(refused.getStatus()).isEqualTo(409);
+        assertThat(refused.getContentAsString(StandardCharsets.UTF_8)).contains("RECRUITMENT_NOT_OPEN");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recruit_application", Integer.class)).isZero();
+    }
+
+    // 다른 로그인 요청에 쓰려고 만든 구글 확인값으로는 지원자로 로그인할 수 없습니다.
+    @Test void loginRejectsACredentialMadeForAnotherNonce() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        read("/api/v1/auth/google/nonce", session);
+        when(google.verify("borrowed")).thenReturn(new GoogleIdentity("subject-borrowed", "borrowed@gmail.com", "한별", true, "nonce-from-elsewhere"));
+        MockHttpServletResponse response = send(post("/api/v1/recruit/session"), session, "{\"credential\":\"borrowed\"}");
+        assertThat(response.getStatus()).isEqualTo(401);
+        assertThat(response.getContentAsString(StandardCharsets.UTF_8)).contains("INVALID_GOOGLE_NONCE");
+        assertThat(status("/api/v1/recruit/me", session)).isEqualTo(401);
     }
 }

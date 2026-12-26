@@ -19,7 +19,7 @@ export function ApplicationForm({ recruitment, accountName, application, busy, o
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    onSubmit({ name: name.trim(), phone: phone.trim(), answers: answers.map((answer) => answer.trim()), consent });
+    onSubmit({ name: name.trim(), phone: phone.trim(), questions: recruitment.questions, answers: answers.map((answer) => answer.trim()), consent });
   }
 
   const incomplete = !name.trim() || !phone.trim() || answers.some((answer) => !answer.trim()) || !consent;

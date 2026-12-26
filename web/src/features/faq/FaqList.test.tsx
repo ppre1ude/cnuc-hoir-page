@@ -1,12 +1,13 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { SLOW_MESSAGE } from "../auth/WaitingScore";
 import { FaqList } from "./FaqList";
 
 const getPublicFaqs = vi.fn();
 vi.mock("./faqs", async (original) => ({ ...await original<typeof import("./faqs")>(), getPublicFaqs: () => getPublicFaqs() }));
 
 beforeEach(() => { getPublicFaqs.mockReset(); });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 test("받는 동안에는 질문이 없다고 하지 않는다", () => {
   getPublicFaqs.mockReturnValue(new Promise(() => {}));
@@ -42,4 +43,17 @@ test("받지 못하면 알리고, 다시 시도하면 보여 준다", async () =
   fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
   expect(await screen.findByText("회비가 있나요?")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("3초 넘게 걸리면 서버를 깨우는 중이라고 같은 알림 영역으로 알린다", () => {
+  vi.useFakeTimers();
+  getPublicFaqs.mockReturnValue(new Promise(() => {}));
+  render(<FaqList />);
+  const status = screen.getByRole("status");
+  act(() => { vi.advanceTimersByTime(2999); });
+  expect(screen.queryByText(SLOW_MESSAGE)).not.toBeInTheDocument();
+  act(() => { vi.advanceTimersByTime(1); });
+  expect(screen.getByRole("status")).toBe(status);
+  expect(status).toHaveTextContent(SLOW_MESSAGE);
+  expect(screen.getByText(SLOW_MESSAGE, { selector: "p" })).toBeInTheDocument();
 });

@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiRequestError } from "../../lib/api";
+import { SLOW_MESSAGE } from "../auth/WaitingScore";
 import { ApplyPage } from "./ApplyPage";
 import type { MyApplication, PublicRecruitment, RecruitMe, RecruitState } from "./recruit";
 
@@ -35,7 +36,7 @@ function show(state: RecruitState | null, account: RecruitMe | null = null) {
 }
 
 beforeEach(() => { Object.values(api).forEach((mock) => mock.mockReset()); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 test("게시된 모집이 없으면 모집 기간이 아니라고 알린다", async () => {
   show(null);
@@ -82,7 +83,9 @@ test("모든 칸을 채우고 동의해야 지원서를 낼 수 있고, 내면 �
   api.submitApplication.mockResolvedValue(application());
   fireEvent.click(submit);
   expect(await screen.findByText("지원서를 냈습니다. 마감 전까지 고치거나 취소할 수 있습니다.")).toBeInTheDocument();
-  expect(api.submitApplication).toHaveBeenCalledWith({ name: "한별", phone: "010-1234-5678", answers: ["노래가 좋아서", "없음"], consent: true });
+  // 폼이 보여 준 질문을 함께 보냅니다. 그사이 질문이 바뀌었으면 서버가 받지 않습니다.
+  expect(api.submitApplication).toHaveBeenCalledWith({ name: "한별", phone: "010-1234-5678", questions: ["지원 동기", "노래 경험"],
+    answers: ["노래가 좋아서", "없음"], consent: true });
   expect(screen.getByText("접수 완료")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "지원서 내기" })).not.toBeInTheDocument();
 });
@@ -167,4 +170,26 @@ test("불러오지 못하면 알리고, 다시 시도하면 보여 준다", asyn
   expect(await screen.findByRole("alert")).toHaveTextContent("모집 안내를 불러오지 못했습니다.");
   fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
   await waitFor(() => expect(screen.getByRole("heading", { name: "6기 단원 모집" })).toBeInTheDocument());
+});
+
+test("접수 중이어도 결과가 발표된 지원서에는 고치기와 취소가 없다", async () => {
+  show("OPEN", me("OPEN", application({ status: "REJECTED", notice: "지원해 주셔서 감사합니다." })));
+  const mine = within(await screen.findByRole("region", { name: "내 지원서" }));
+  expect(mine.getByText("불합격")).toBeInTheDocument();
+  expect(mine.getByText("지원해 주셔서 감사합니다.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "지원서 고치기" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "지원 취소" })).not.toBeInTheDocument();
+});
+
+test("3초 넘게 걸리면 서버를 깨우는 중이라고 같은 알림 영역으로 알린다", () => {
+  vi.useFakeTimers();
+  api.getCurrentRecruitment.mockReturnValue(new Promise(() => {}));
+  api.getRecruitMe.mockReturnValue(new Promise(() => {}));
+  render(<ApplyPage />);
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent("모집 안내를 불러오는 중입니다.");
+  act(() => { vi.advanceTimersByTime(3000); });
+  expect(screen.getByRole("status")).toBe(status);
+  expect(status).toHaveTextContent(SLOW_MESSAGE);
+  expect(screen.getByText(SLOW_MESSAGE, { selector: "p" })).toBeInTheDocument();
 });

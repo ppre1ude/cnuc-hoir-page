@@ -10,7 +10,8 @@ export type MyApplication = {
   name: string; phone: string; answers: string[]; submittedAt: string; updatedAt: string; status: ApplicationStatus; notice: string;
 };
 export type RecruitMe = { email: string; name: string; recruitment: ApplicantRecruitment | null; application: MyApplication | null };
-export type ApplicationInput = { name: string; phone: string; answers: string[]; consent: boolean };
+// questions는 폼이 보여 준 질문입니다. 답과 같은 순서이고, 서버는 지금의 질문과 다르면 받지 않습니다.
+export type ApplicationInput = { name: string; phone: string; questions: string[]; answers: string[]; consent: boolean };
 
 export const applicationStatusLabel: Record<ApplicationStatus, string> = {
   SUBMITTED: "접수 완료", FIRST_PASSED: "1차 합격", ACCEPTED: "최종 합격", REJECTED: "불합격",
@@ -22,8 +23,11 @@ const json = (method: string, body?: unknown): RequestInit =>
   ({ method, ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
 
 // 게시된 지금의 모집입니다. 없으면 null입니다.
+// 잠든 서버가 깨어나는 사이 첫 요청이 중계에서 끊기는 일이 있어, 받지 못하면 곧바로 한 번 더 받습니다.
+// 이 답으로 공개 화면의 지원 버튼이 갈 곳을 정하므로, 한 번 끊겼다고 구글 폼에 머물면 안 됩니다.
 export function getCurrentRecruitment(): Promise<PublicRecruitment | null> {
-  return apiRequest<{ recruitment: PublicRecruitment | null }>("/public/recruitment").then((response) => response.recruitment);
+  const request = () => apiRequest<{ recruitment: PublicRecruitment | null }>("/public/recruitment").then((response) => response.recruitment);
+  return request().catch(() => request());
 }
 
 // 지원자로 로그인하지 않았으면 null입니다. 지원서 상태는 운영진이 바꾸므로 기억하지 않고 매번 받습니다.

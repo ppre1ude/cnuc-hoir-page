@@ -6,6 +6,8 @@ import ui from "../../components/ui/ui.module.css";
 import { useEffect, useState } from "react";
 import { ApiRequestError } from "../../lib/api";
 import { GoogleButton } from "../auth/GoogleButton";
+import { useSlowWait } from "../auth/useSlowWait";
+import { SLOW_MESSAGE } from "../auth/WaitingScore";
 import { seoulDateTime } from "../event/events";
 import { choirChannels } from "../onboarding/choirProfile";
 import { ApplicationForm } from "./ApplicationForm";
@@ -38,6 +40,8 @@ export function ApplyPage() {
     return () => { alive = false; };
   }, [reload]);
 
+  // 서버가 잠들어 있으면 1분쯤 걸립니다. 알림 영역은 하나만 두고 글자만 바꿉니다.
+  const slow = useSlowWait(!view && !failed);
   const setMe = (me: RecruitMe | null) => setView((current) => current && { ...current, me });
 
   // 서버가 알려 준 이유(시도 제한 등)는 그대로 보이고, 그 밖의 실패는 구글 버튼이 자기 문구로 알립니다.
@@ -89,7 +93,10 @@ export function ApplyPage() {
   };
 
   if (failed) return <Feedback tone="error">모집 안내를 불러오지 못했습니다. <Button variant="secondary" onClick={() => { setFailed(false); setReload((count) => count + 1); }}>다시 시도</Button></Feedback>;
-  if (!view) return <SkeletonRows count={4} label="모집 안내를 불러오는 중입니다." />;
+  if (!view) return <>
+    <SkeletonRows count={4} label={slow ? SLOW_MESSAGE : "모집 안내를 불러오는 중입니다."} />
+    {slow && <p className={ui.muted} aria-hidden="true">{SLOW_MESSAGE}</p>}
+  </>;
 
   // 로그인한 뒤에는 질문이 함께 오는 쪽을 씁니다. 같은 모집입니다.
   const recruitment = view.me?.recruitment ?? view.recruitment;
@@ -152,7 +159,8 @@ function MyApplicationView({ application, questions, open, busy, onEdit, onWithd
       <div><dt>연락처</dt><dd>{application.phone}</dd></div>
       {questions.map((question, index) => <div key={index}><dt>{question}</dt><dd className={styles.text}>{application.answers[index]}</dd></div>)}
     </dl>
-    {open && <div className={ui.actions}>
+    {/* 결과가 발표된 지원서는 접수 중이어도 고치거나 취소하지 못합니다. 서버도 같은 기준으로 막습니다. */}
+    {open && application.status === "SUBMITTED" && <div className={ui.actions}>
       <Button disabled={busy} onClick={onEdit}>지원서 고치기</Button>
       <Button variant="danger" disabled={busy} onClick={onWithdraw}>지원 취소</Button>
     </div>}

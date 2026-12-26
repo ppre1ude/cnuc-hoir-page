@@ -91,7 +91,7 @@ public class RecruitController {
     @PutMapping("/recruit/application")
     public MyApplication submit(HttpServletRequest request, @Valid @RequestBody ApplicationInput body) {
         Applicant applicant = applicants.require(request);
-        Application saved = applications.submit(applicant, body.name(), body.phone(), body.answers(), body.consent());
+        Application saved = applications.submit(applicant, body.name(), body.phone(), body.questions(), body.answers(), body.consent());
         return mine(saved, recruitments.current().orElseThrow());
     }
 
@@ -114,7 +114,9 @@ public class RecruitController {
     public record LoginRequest(@NotBlank String credential) {}
     public record ApplicantResponse(String email, String name) {}
     public record MeResponse(String email, String name, ApplicantRecruitment recruitment, MyApplication application) {}
+    // questions는 지원 폼이 보여 준 질문입니다. 답과 같은 순서이고, 지금의 질문과 다르면 받지 않습니다.
     public record ApplicationInput(@NotBlank @Size(max = 40) String name, @NotBlank @Size(max = 20) String phone,
+            @NotNull @Size(max = 20) List<@NotNull @Size(max = 300) String> questions,
             @NotNull @Size(max = 20) List<@NotNull @Size(max = 2000) String> answers, @NotNull Boolean consent) {}
     public record MyApplication(String name, String phone, List<String> answers, Instant submittedAt, Instant updatedAt,
             ApplicationStatus status, String notice) {}

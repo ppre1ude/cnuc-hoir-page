@@ -20,9 +20,18 @@ test("머리글과 목록이 같이 물어도 요청은 한 번만 나간다", a
   expect(fetchMock).toHaveBeenCalledOnce();
 });
 
-test("서버가 오류를 주면 실패로 알리고, 다음에는 다시 받는다", async () => {
-  fetchMock.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) }).mockResolvedValueOnce(ok([]));
-  await expect(getPublicFaqs()).rejects.toThrow();
-  await expect(getPublicFaqs()).resolves.toEqual([]);
+// 잠든 서버가 깨어나는 사이 첫 요청이 끊기는 일이 있어, 받지 못하면 곧바로 한 번 더 받습니다.
+test("받지 못하면 곧바로 한 번 더 받는다", async () => {
+  fetchMock.mockResolvedValueOnce({ ok: false, status: 502, json: async () => ({}) }).mockResolvedValueOnce(ok([{ id: 1, question: "질문", answer: "답" }]));
+  await expect(getPublicFaqs()).resolves.toHaveLength(1);
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test("두 번 다 받지 못하면 실패로 알리고, 다음에는 다시 받는다", async () => {
+  fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({ ok: false, status: 502, json: async () => ({}) })
+    .mockResolvedValueOnce(ok([]));
+  await expect(getPublicFaqs()).rejects.toThrow();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  await expect(getPublicFaqs()).resolves.toEqual([]);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
 });
