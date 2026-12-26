@@ -7,14 +7,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
-import kr.ac.jnu.choir.common.ApiException;
+import java.util.Optional;
 import kr.ac.jnu.choir.event.Event;
 import kr.ac.jnu.choir.event.EventAccess;
 import kr.ac.jnu.choir.event.EventRepository;
 import kr.ac.jnu.choir.member.AccountStatus;
 import kr.ac.jnu.choir.member.Member;
 import kr.ac.jnu.choir.member.MemberRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,18 +57,19 @@ public class CalendarFeedService {
     }
 
     // 내가 참석 대상인 일정만 싣습니다. 홈의 "다가오는 내 일정"과 같은 규칙이고, 취소된 일정은 뺍니다.
+    // 열쇠가 틀리면 비어 있습니다. 캘린더 앱은 JSON 오류 본문을 받지 못하므로 예외로 알리지 않습니다.
     @Transactional(readOnly = true)
-    public String calendar(String token) {
+    public Optional<String> calendar(String token) {
         List<Long> owners = jdbc.queryForList("SELECT member_id FROM calendar_feed WHERE token = ?", Long.class, token);
         Member member = owners.isEmpty() ? null : members.findById(owners.getFirst()).orElse(null);
         // 이용이 중단된 단원의 주소도 없는 주소와 똑같이 답합니다.
-        if (member == null || member.getStatus() != AccountStatus.APPROVED) throw notFound();
+        if (member == null || member.getStatus() != AccountStatus.APPROVED) return Optional.empty();
         Instant now = clock.instant();
-        return IcsWriter.write(CALENDAR_NAME, events.findOverlapping(now.minus(PAST), now.plus(AHEAD)).stream()
+        return Optional.of(IcsWriter.write(CALENDAR_NAME, events.findOverlapping(now.minus(PAST), now.plus(AHEAD)).stream()
                 .filter(event -> !event.isCancelled())
                 .filter(event -> EventAccess.target(member.getMemberType(), member.getPart(), event.getKind(),
                         event.getPart(), event.isObEligible()))
-                .map(CalendarFeedService::entry).toList());
+                .map(CalendarFeedService::entry).toList()));
     }
 
     private static IcsWriter.Entry entry(Event event) {
@@ -77,7 +77,4 @@ public class CalendarFeedService {
                 event.getEndAt(), event.getUpdatedAt());
     }
 
-    static ApiException notFound() {
-        return new ApiException(HttpStatus.NOT_FOUND, "CALENDAR_NOT_FOUND", "캘린더를 찾을 수 없습니다.");
-    }
 }

@@ -27,6 +27,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/events").permitAll()
                 // 캘린더 앱은 로그인할 수 없습니다. 주소 안의 열쇠로 단원을 가립니다.
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/calendar/*").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/api/v1/public/calendar/*").permitAll()
                 // 자주 묻는 질문은 게시한 것만 로그인 없이 보입니다.
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/faqs").permitAll()
                 // 알림 설정값은 비밀이 아니고, 끄기는 로그인이 풀린 기기에서도 되어야 합니다.

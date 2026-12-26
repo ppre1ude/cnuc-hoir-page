@@ -146,13 +146,25 @@ class AttendanceSummaryTest {
         assertThat(mine(member, period()).getContentAsString()).isEqualTo("{\"checkedIn\":1,\"late\":0,\"missed\":0}");
     }
 
+    // 출석 창을 닫았다 다시 열면 한 일정에 창이 여럿 남습니다. 가장 최근 창 하나만 봅니다.
+    @Test void reopenedWindowsCountOnceAndWaitWhileTheLatestIsOpen() throws Exception {
+        Member member = member("가은", "APPROVED", "ACTIVE");
+        long closedTwice = regular("두 번 닫은 연습", 6);
+        window(closedTwice, true, member);
+        window(closedTwice, true, member);
+        long reopened = event("다시 열어 진행 중인 연습", Duration.ofMinutes(-30), EventKind.REGULAR_REHEARSAL);
+        window(reopened, true, member);
+        window(reopened, false, member);
+        assertThat(mine(member, period()).getContentAsString()).isEqualTo("{\"checkedIn\":0,\"late\":0,\"missed\":1}");
+    }
+
     @Test void staffSeeEveryActiveMemberWithTheSameNumbers() throws Exception {
         Member staff = staff("운영진");
         Member active = member("가은", "APPROVED", "ACTIVE");
         Member quiet = member("나래", "APPROVED", "ACTIVE");
         Member obWithRecord = member("다온", "APPROVED", "OB");
-        Member obWithout = member("라희", "APPROVED", "OB");
-        Member pending = member("마루", "APPROVAL_PENDING", null);
+        member("라희", "APPROVED", "OB");
+        member("마루", "APPROVAL_PENDING", null);
         Member revoked = member("바다", "REVOKED", "ACTIVE");
         long rehearsal = regular("정기연습", 10);
         record(rehearsal, active, "CHECKED_IN");
@@ -167,8 +179,6 @@ class AttendanceSummaryTest {
         // 이름순입니다.
         assertThat(body.indexOf("가은")).isLessThan(body.indexOf("나래"));
         assertThat(body.indexOf("나래")).isLessThan(body.indexOf("다온"));
-        assertThat(obWithout.getId()).isNotNull();
-        assertThat(pending.getId()).isNotNull();
         // 단원이 보는 숫자와 운영진이 보는 숫자는 같습니다.
         assertThat(mine(quiet, period()).getContentAsString()).isEqualTo("{\"checkedIn\":0,\"late\":0,\"missed\":1}");
     }

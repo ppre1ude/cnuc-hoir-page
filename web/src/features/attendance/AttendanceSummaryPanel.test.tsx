@@ -62,3 +62,15 @@ test("요약을 불러오지 못하면 알리고, 다시 시도하면 보여 준
   await waitFor(() => expect(cell("출석률")).toHaveTextContent("100%"));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
+
+// 서버는 2년을 넘는 기간을 거절합니다. 고를 수 있는 달은 그보다 길게 이어지므로 화면이 먼저 맞춰 줍니다.
+test("기간이 두 해를 넘지 않게 다른 쪽 달이 따라온다", async () => {
+  getMyAttendanceSummary.mockResolvedValue({ checkedIn: 1, late: 0, missed: 0 });
+  render(<AttendanceSummaryPanel />);
+  fireEvent.change(screen.getByLabelText("시작 달"), { target: { value: "2024-12" } });
+  await waitFor(() => expect(getMyAttendanceSummary).toHaveBeenLastCalledWith({ from: "2024-12", to: "2026-11" }));
+  expect(screen.getByLabelText("끝 달")).toHaveValue("2026-11");
+  fireEvent.change(screen.getByLabelText("끝 달"), { target: { value: "2027-02" } });
+  await waitFor(() => expect(getMyAttendanceSummary).toHaveBeenLastCalledWith({ from: "2025-03", to: "2027-02" }));
+  expect(screen.getByLabelText("시작 달")).toHaveValue("2025-03");
+});

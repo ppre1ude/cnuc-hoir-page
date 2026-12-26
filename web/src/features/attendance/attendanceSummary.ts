@@ -40,6 +40,19 @@ export function monthLabel(month: string): string {
   return `${year}년 ${number}월`;
 }
 
+// 서버는 2년(732일)을 넘는 기간을 거절합니다(AttendanceSummaryService.MAX_PERIOD). 24개월은 가장 길어도 731일입니다.
+const MAX_MONTHS = 24;
+
+// 한쪽 달을 바꾸면 다른 쪽을 맞춥니다. 앞뒤가 뒤집히면 같은 달로, 24개월을 넘으면 그 안으로 당깁니다.
+export function periodFrom(period: Period, from: string): Period {
+  const latest = addMonths(from, MAX_MONTHS - 1);
+  return { from, to: period.to < from ? from : period.to > latest ? latest : period.to };
+}
+export function periodTo(period: Period, to: string): Period {
+  const earliest = addMonths(to, 1 - MAX_MONTHS);
+  return { from: period.from > to ? to : period.from < earliest ? earliest : period.from, to };
+}
+
 // 서버에는 시작 달의 첫날 0시부터 끝 달의 다음 달 첫날 0시 전까지를 보냅니다.
 export function periodBounds(period: Period): { from: string; to: string } {
   return { from: monthBounds(period.from).from, to: monthBounds(period.to).to };

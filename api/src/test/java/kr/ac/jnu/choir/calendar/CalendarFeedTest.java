@@ -2,6 +2,7 @@ package kr.ac.jnu.choir.calendar;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.time.Clock;
@@ -140,6 +141,19 @@ class CalendarFeedTest {
         // 열쇠 모양이 아닌 값은 길이와 글자만 보고 돌려보냅니다.
         assertThat(calendar("a.b").getStatus()).isEqualTo(404);
         assertThat(calendar("A".repeat(200)).getStatus()).isEqualTo(404);
+    }
+
+    // 캘린더 앱은 text/calendar만 받겠다고 보내고, 읽기 전에 HEAD로 먼저 확인하기도 합니다.
+    @Test void calendarAppsGetAPlainNotFoundAndMayProbeWithHead() throws Exception {
+        Member member = member("APPROVED", "ACTIVE", "ALTO");
+        String url = "/api/v1/public/calendar/" + issue(member) + ".ics";
+        assertThat(mvc.perform(head(url)).andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(mvc.perform(get(url).accept("text/calendar")).andReturn().getResponse().getStatus()).isEqualTo(200);
+        jdbc.update("UPDATE member SET status = 'REVOKED' WHERE id = ?", member.getId());
+        MockHttpServletResponse gone = mvc.perform(get(url).accept("text/calendar")).andReturn().getResponse();
+        assertThat(gone.getStatus()).isEqualTo(404);
+        assertThat(gone.getContentAsString()).isEmpty();
+        assertThat(mvc.perform(get("/api/v1/public/calendar/a.b.ics").accept("text/calendar")).andReturn().getResponse().getStatus()).isEqualTo(404);
     }
 
     @Test void onlyApprovedMembersManageTheirAddress() throws Exception {

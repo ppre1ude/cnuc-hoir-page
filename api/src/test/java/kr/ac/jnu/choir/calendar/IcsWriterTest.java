@@ -49,13 +49,28 @@ class IcsWriterTest {
     @Test void foldsLongLinesAt75BytesWithoutSplittingACharacter() {
         String title = "가나다라마바사아자차카타파하".repeat(5);
         String ics = IcsWriter.write("합창단", List.of(entry(title, "")));
-        for (String line : ics.split("\r\n")) {
-            byte[] bytes = line.getBytes(StandardCharsets.UTF_8);
-            assertThat(bytes.length).as(line).isLessThanOrEqualTo(75);
-            assertThat(new String(bytes, StandardCharsets.UTF_8)).doesNotContain("\uFFFD");
+        // 바이트로 바꾼 뒤 CRLF에서 잘라, 잘린 조각마다 온전한 UTF-8인지 엄격하게 읽습니다.
+        byte[] all = ics.getBytes(StandardCharsets.UTF_8);
+        int start = 0;
+        for (int index = 0; index + 1 < all.length; index++) {
+            if (all[index] != 13 || all[index + 1] != 10) continue;
+            byte[] line = java.util.Arrays.copyOfRange(all, start, index);
+            assertThat(line.length).isLessThanOrEqualTo(75);
+            assertThat(decodesStrictly(line)).as(new String(line, StandardCharsets.UTF_8)).isTrue();
+            start = index + 2;
         }
         // 접은 줄은 다음 줄 맨 앞의 빈칸 하나로 이어집니다. 펴면 원래 값이 그대로 나옵니다.
         assertThat(ics.replace("\r\n ", "")).contains("SUMMARY:" + title + "\r\n");
         assertThat(ics).contains("\r\n ");
+    }
+
+    private static boolean decodesStrictly(byte[] bytes) {
+        try {
+            StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(bytes));
+            return true;
+        } catch (java.nio.charset.CharacterCodingException broken) {
+            return false;
+        }
     }
 }

@@ -35,11 +35,13 @@ public class CalendarFeedController {
         return new FeedResponse(feeds.issue(sessions.requireApproved(request)));
     }
 
-    // 캘린더 앱이 로그인 없이 주기적으로 읽는 주소입니다.
+    // 캘린더 앱이 로그인 없이 주기적으로 읽는 주소입니다. 캘린더 앱은 text/calendar만 받겠다고 보내므로,
+    // 없는 주소에는 JSON 오류 본문 대신 본문 없는 404로 답합니다.
     @GetMapping("/public/calendar/{token}.ics")
     public ResponseEntity<String> calendar(@PathVariable String token) {
-        if (!TOKEN.matcher(token).matches()) throw CalendarFeedService.notFound();
-        return ResponseEntity.ok().contentType(CALENDAR).body(feeds.calendar(token));
+        if (!TOKEN.matcher(token).matches()) return ResponseEntity.notFound().build();
+        return feeds.calendar(token).map((body) -> ResponseEntity.ok().contentType(CALENDAR).body(body))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     public record FeedResponse(String token) {}
