@@ -12,6 +12,8 @@ public enum Permission {
     MANAGE_PART_REHEARSALS,      // 모든 파트의 파트연습 개최·수정
     MANAGE_PART_ATTENDANCE,      // 모든 파트의 파트연습 응답 집계와 출석 관리
     MANAGE_EVENTS,               // 행사·공지 등록·수정, 출석 창과 정정
+    MANAGE_LEDGER,               // 회비 사용 내역 쓰기·고치기·지우기
+    MANAGE_SUPPLIES,             // 비품 등록·수정, 대여 대신 반납
     WRITE_MINUTES,               // 회의록 쓰기·고치기
     DELETE_MINUTES,              // 회의록 삭제
     VIEW_MEMBERS,                // 회원 목록 보기

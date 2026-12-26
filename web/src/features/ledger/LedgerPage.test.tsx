@@ -1,0 +1,231 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ApiRequestError } from "../../lib/api";
+import { LedgerPage } from "./LedgerPage";
+import type { Ledger, LedgerEntry, LedgerLog } from "./ledger";
+
+const api = vi.hoisted(() => ({
+  getLedger: vi.fn(), getLedgerHistory: vi.fn(), createLedgerEntry: vi.fn(), updateLedgerEntry: vi.fn(), deleteLedgerEntry: vi.fn(),
+}));
+vi.mock("./ledger", async (original) => ({ ...await original<typeof import("./ledger")>(), ...api }));
+
+const entry = (id: number, patch: Partial<LedgerEntry> = {}): LedgerEntry => ({
+  id, occurredOn: "2026-04-10", kind: "EXPENSE", title: "악보 인쇄", amount: 45000, memo: "", deleted: false, edited: false, ...patch,
+});
+const dues = entry(1, { occurredOn: "2026-03-02", kind: "INCOME", title: "1학기 회비", amount: 300000 });
+const ledger = (patch: Partial<Ledger> = {}): Ledger => ({
+  balance: 355000, years: [2026, 2025], year: 2026, income: 300000, expense: 45000, entries: [entry(2), dues], ...patch,
+});
+const log = (action: LedgerLog["action"], patch: Partial<LedgerLog> = {}): LedgerLog => ({
+  action, occurredOn: "2026-04-10", kind: "EXPENSE", title: "악보 인쇄", amount: 45000, memo: "", reason: null, actor: "김총무",
+  at: "2026-04-10T03:00:00Z", ...patch,
+});
+const tableRows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent);
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2026-12-27T03:00:00Z"));
+  Object.values(api).forEach((mock) => mock.mockReset());
+  api.getLedger.mockResolvedValue(ledger());
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+test("지금 잔액과 고른 해의 합계, 내역 표를 보여 준다", async () => {
+  api.getLedger.mockResolvedValue(ledger({ entries: [entry(2, { memo: "영수증 https://drive.google.com/file/d/abc" }), dues] }));
+  render(<LedgerPage />);
+  const table = await screen.findByRole("table", { name: "2026년 회비 내역" });
+  expect(screen.getByRole("heading", { level: 1, name: "회비 사용 내역" })).toBeInTheDocument();
+  const summary = within(screen.getByRole("region", { name: "회비 요약" }));
+  expect(summary.getByText("지금 잔액").nextElementSibling).toHaveTextContent("355,000원");
+  expect(summary.getByText("이 해 수입").nextElementSibling).toHaveTextContent("300,000원");
+  expect(summary.getByText("이 해 지출").nextElementSibling).toHaveTextContent("45,000원");
+
+  expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["날짜", "내용", "수입", "지출"]);
+  const [first, second] = tableRows();
+  expect(cells(first)).toEqual(["4. 10.", "", "45,000원"]);
+  expect(within(first).getByRole("rowheader")).toHaveTextContent("악보 인쇄");
+  expect(within(first).getByRole("link", { name: "https://drive.google.com/file/d/abc" })).toHaveAttribute("target", "_blank");
+  expect(cells(second)).toEqual(["3. 2.", "300,000원", ""]);
+  expect(within(second).getByRole("rowheader")).toHaveTextContent("1학기 회비");
+  expect(api.getLedger).toHaveBeenCalledWith(undefined);
+});
+
+test("단원 화면에는 쓰고 고치고 지우는 버튼이 없고, 고친 적 없는 줄에는 기록 보기도 없다", async () => {
+  render(<LedgerPage />);
+  await screen.findByRole("table");
+  expect(screen.queryByRole("button", { name: "내역 쓰기" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /고치기|지우기|기록 보기/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "← 자료실" })).toHaveAttribute("href", "/resources");
+});
+
+test("해를 바꾸면 그 해의 내역을 다시 받는다", async () => {
+  api.getLedger.mockImplementation((year?: number) => Promise.resolve(year === 2025
+    ? ledger({ year: 2025, income: 100000, expense: 0, entries: [entry(9, { occurredOn: "2025-12-20", kind: "INCOME", title: "이월", amount: 100000 })] })
+    : ledger()));
+  render(<LedgerPage />);
+  await screen.findByRole("table");
+  const select = screen.getByLabelText("해");
+  expect(select).toHaveValue("2026");
+  expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual(["2026년", "2025년"]);
+
+  fireEvent.change(select, { target: { value: "2025" } });
+  expect(await screen.findByRole("table", { name: "2025년 회비 내역" })).toBeInTheDocument();
+  expect(api.getLedger).toHaveBeenLastCalledWith(2025);
+  expect(screen.getByText("이월")).toBeInTheDocument();
+  expect(screen.queryByText("악보 인쇄")).not.toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "회비 요약" })).getByText("이 해 수입").nextElementSibling).toHaveTextContent("100,000원");
+});
+
+test("지운 내역은 삭제됨으로 남고, 기록 보기를 누르면 누가 왜 지웠는지 보인다", async () => {
+  api.getLedger.mockResolvedValue(ledger({ entries: [entry(2, { title: "잘못 적은 지출", deleted: true }), dues] }));
+  api.getLedgerHistory.mockResolvedValue([log("CREATE", { title: "잘못 적은 지출" }),
+    log("DELETE", { title: "잘못 적은 지출", reason: "두 번 적었습니다", actor: "위단장", at: "2026-04-12T03:00:00Z" })]);
+  render(<LedgerPage />);
+  const row = (await screen.findByText("잘못 적은 지출")).closest("tr")!;
+  expect(within(row).getByText("삭제됨")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: /기록 보기/ })).toHaveLength(1);
+  expect(screen.queryByRole("region", { name: "잘못 적은 지출 기록" })).not.toBeInTheDocument();
+
+  const toggle = within(row).getByRole("button", { name: "잘못 적은 지출 기록 보기" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const history = within(await screen.findByRole("region", { name: "잘못 적은 지출 기록" }));
+  expect(await history.findByText("지움")).toBeInTheDocument();
+  expect(history.getByText("이유: 두 번 적었습니다")).toBeInTheDocument();
+  expect(history.getByText("2026. 4. 12., 위단장")).toBeInTheDocument();
+  expect(history.getByText("적음")).toBeInTheDocument();
+  expect(history.getByText("2026. 4. 10., 김총무")).toBeInTheDocument();
+  expect(api.getLedgerHistory).toHaveBeenCalledWith(2);
+
+  fireEvent.click(toggle);
+  expect(screen.queryByRole("region", { name: "잘못 적은 지출 기록" })).not.toBeInTheDocument();
+});
+
+test("고친 내역의 기록은 달라진 칸의 전과 후, 고친 이유를 보여 준다", async () => {
+  api.getLedger.mockResolvedValue(ledger({ entries: [entry(2, { title: "악보 인쇄와 제본", amount: 54000, edited: true }), dues] }));
+  api.getLedgerHistory.mockResolvedValue([log("CREATE"),
+    log("UPDATE", { title: "악보 인쇄와 제본", amount: 54000, reason: "제본비가 빠져 있었습니다", at: "2026-04-11T03:00:00Z" })]);
+  render(<LedgerPage />);
+  const row = (await screen.findByText("악보 인쇄와 제본")).closest("tr")!;
+  expect(within(row).getByText("고침")).toBeInTheDocument();
+  fireEvent.click(within(row).getByRole("button", { name: "악보 인쇄와 제본 기록 보기" }));
+  const history = within(await screen.findByRole("region", { name: "악보 인쇄와 제본 기록" }));
+  expect(await history.findByText("금액: 고치기 전 45,000원, 고친 뒤 54,000원")).toBeInTheDocument();
+  expect(history.getByText("내용: 고치기 전 악보 인쇄, 고친 뒤 악보 인쇄와 제본")).toBeInTheDocument();
+  expect(history.queryByText(/^날짜:/)).not.toBeInTheDocument();
+  expect(history.getByText("이유: 제본비가 빠져 있었습니다")).toBeInTheDocument();
+});
+
+test("내역이 없는 해에는 표 대신 안내를 보여 준다", async () => {
+  api.getLedger.mockResolvedValue(ledger({ balance: 0, income: 0, expense: 0, entries: [] }));
+  render(<LedgerPage />);
+  expect(await screen.findByText("이 해에 적힌 내역이 없습니다.")).toBeInTheDocument();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "회비 요약" })).getByText("지금 잔액").nextElementSibling).toHaveTextContent("0원");
+});
+
+test("불러오지 못하면 알리고, 다시 시도하면 표를 보여 준다", async () => {
+  api.getLedger.mockRejectedValueOnce(new Error("offline"));
+  render(<LedgerPage />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("회비 내역을 불러오지 못했습니다.");
+  fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+  expect(await screen.findByRole("table")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("총무 화면에서 내역 쓰기로 새 줄을 적으면 목록을 다시 받는다", async () => {
+  api.createLedgerEntry.mockResolvedValue(entry(3));
+  render(<LedgerPage manage />);
+  await screen.findByRole("table");
+  expect(screen.getByRole("heading", { level: 1, name: "회비 관리" })).toBeInTheDocument();
+  expect(screen.queryByRole("form")).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "내역 쓰기" }));
+  const form = within(screen.getByRole("form", { name: "새 내역" }));
+  // 날짜는 한국 시간의 오늘, 구분은 지출이 기본입니다.
+  expect(form.getByLabelText("날짜")).toHaveValue("2026-12-27");
+  expect(form.getByLabelText("구분")).toHaveValue("EXPENSE");
+  expect(form.queryByLabelText("고친 이유")).not.toBeInTheDocument();
+  fireEvent.change(form.getByLabelText("날짜"), { target: { value: "2026-12-20" } });
+  fireEvent.change(form.getByLabelText("구분"), { target: { value: "INCOME" } });
+  fireEvent.change(form.getByLabelText("내용"), { target: { value: " 2학기 회비 " } });
+  fireEvent.change(form.getByLabelText("금액"), { target: { value: "삼십만" } });
+  expect(form.getByRole("button", { name: "저장" })).toBeDisabled();
+  fireEvent.change(form.getByLabelText("금액"), { target: { value: "300,000" } });
+  // 자릿수를 틀리지 않게 읽은 금액을 바로 아래에 보여 줍니다.
+  expect(form.getByText("300,000원")).toBeInTheDocument();
+  fireEvent.change(form.getByLabelText("메모"), { target: { value: "스무 명 납부" } });
+  api.getLedger.mockClear();
+  fireEvent.click(form.getByRole("button", { name: "저장" }));
+
+  await waitFor(() => expect(api.createLedgerEntry).toHaveBeenCalledWith(
+    { occurredOn: "2026-12-20", kind: "INCOME", title: "2학기 회비", amount: 300000, memo: "스무 명 납부" }));
+  expect(await screen.findByText("내역을 적었습니다.")).toBeInTheDocument();
+  expect(screen.queryByRole("form")).not.toBeInTheDocument();
+  expect(api.getLedger).toHaveBeenCalledTimes(1);
+});
+
+test("고칠 때는 이유를 적어야 저장되고, 이유와 함께 보낸다", async () => {
+  api.updateLedgerEntry.mockResolvedValue(entry(2));
+  render(<LedgerPage manage />);
+  fireEvent.click(await screen.findByRole("button", { name: "악보 인쇄 고치기" }));
+  const form = within(screen.getByRole("form", { name: "악보 인쇄 고치기" }));
+  expect(form.getByLabelText("날짜")).toHaveValue("2026-04-10");
+  expect(form.getByLabelText("구분")).toHaveValue("EXPENSE");
+  expect(form.getByLabelText("내용")).toHaveValue("악보 인쇄");
+  expect(form.getByLabelText("금액")).toHaveValue("45000");
+
+  fireEvent.change(form.getByLabelText("금액"), { target: { value: "54000" } });
+  expect(form.getByRole("button", { name: "저장" })).toBeDisabled();
+  fireEvent.change(form.getByLabelText("고친 이유"), { target: { value: " 제본비가 빠져 있었습니다 " } });
+  fireEvent.click(form.getByRole("button", { name: "저장" }));
+  await waitFor(() => expect(api.updateLedgerEntry).toHaveBeenCalledWith(2,
+    { occurredOn: "2026-04-10", kind: "EXPENSE", title: "악보 인쇄", amount: 54000, memo: "" }, "제본비가 빠져 있었습니다"));
+  expect(await screen.findByText("내역을 고쳤습니다.")).toBeInTheDocument();
+  expect(screen.queryByRole("form")).not.toBeInTheDocument();
+});
+
+test("지울 때도 이유를 적고, 지운 뒤 목록을 다시 받는다", async () => {
+  api.deleteLedgerEntry.mockResolvedValue(undefined);
+  render(<LedgerPage manage />);
+  fireEvent.click(await screen.findByRole("button", { name: "악보 인쇄 지우기" }));
+  const form = within(screen.getByRole("form", { name: "악보 인쇄 지우기" }));
+  expect(form.getByRole("button", { name: "지우기" })).toBeDisabled();
+  fireEvent.change(form.getByLabelText("지우는 이유"), { target: { value: "두 번 적었습니다" } });
+  api.getLedger.mockClear();
+  fireEvent.click(form.getByRole("button", { name: "지우기" }));
+  await waitFor(() => expect(api.deleteLedgerEntry).toHaveBeenCalledWith(2, "두 번 적었습니다"));
+  expect(await screen.findByText("내역을 지웠습니다.")).toBeInTheDocument();
+  expect(api.getLedger).toHaveBeenCalledTimes(1);
+});
+
+test("취소하면 폼을 닫고 아무것도 보내지 않는다", async () => {
+  render(<LedgerPage manage />);
+  fireEvent.click(await screen.findByRole("button", { name: "악보 인쇄 고치기" }));
+  fireEvent.click(within(screen.getByRole("form", { name: "악보 인쇄 고치기" })).getByRole("button", { name: "취소" }));
+  expect(screen.queryByRole("form")).not.toBeInTheDocument();
+  expect(api.updateLedgerEntry).not.toHaveBeenCalled();
+});
+
+test("서버가 거절하면 그 이유를 보여 주고 폼을 그대로 둔다", async () => {
+  api.updateLedgerEntry.mockRejectedValue(new ApiRequestError(400, "LEDGER_ENTRY_UNCHANGED", "바뀐 내용이 없습니다."));
+  render(<LedgerPage manage />);
+  fireEvent.click(await screen.findByRole("button", { name: "악보 인쇄 고치기" }));
+  const form = within(screen.getByRole("form", { name: "악보 인쇄 고치기" }));
+  fireEvent.change(form.getByLabelText("고친 이유"), { target: { value: "다시 저장" } });
+  fireEvent.click(form.getByRole("button", { name: "저장" }));
+  expect(await form.findByRole("alert")).toHaveTextContent("바뀐 내용이 없습니다.");
+  expect(form.getByRole("button", { name: "저장" })).toBeEnabled();
+  expect(form.getByLabelText("고친 이유")).toHaveValue("다시 저장");
+});
+
+test("지운 줄에는 고치기와 지우기가 없다", async () => {
+  api.getLedger.mockResolvedValue(ledger({ entries: [entry(2, { title: "잘못 적은 지출", deleted: true }), dues] }));
+  render(<LedgerPage manage />);
+  const row = (await screen.findByText("잘못 적은 지출")).closest("tr")!;
+  expect(within(row).queryByRole("button", { name: /고치기|지우기/ })).not.toBeInTheDocument();
+  expect(within(row).getByRole("button", { name: "잘못 적은 지출 기록 보기" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "1학기 회비 고치기" })).toBeInTheDocument();
+});

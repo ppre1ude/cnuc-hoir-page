@@ -14,6 +14,8 @@ const links: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin/faqs", label: "FAQ 관리", permission: "MANAGE_EVENTS" },
   { href: "/admin/events", label: "일정 관리", permission: "MANAGE_EVENTS" },
   { href: "/admin/attendance", label: "출석 통계", permission: "MANAGE_EVENTS" },
+  { href: "/admin/ledger", label: "회비 관리", permission: "MANAGE_LEDGER" },
+  { href: "/admin/supplies", label: "비품 관리", permission: "MANAGE_SUPPLIES" },
 ];
 
 export function AdminNavigation() {

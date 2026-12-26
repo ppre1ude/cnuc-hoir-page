@@ -1,0 +1,27 @@
+/* 비품 대여. 값은 모두 tokens.css에서 가져옵니다. */
+.newItem { margin-bottom: var(--space-6); }
+
+/* 한 줄: 왼쪽에 이름과 수량, 빌려 간 사람, 오른쪽에 빌리기나 반납 */
+.item { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-5); }
+.itemText { display: grid; gap: var(--space-1); flex: 1; min-width: 0; }
+.itemHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.itemHead h2 { margin: 0; font-size: var(--text-section); font-weight: var(--weight-heading); letter-spacing: var(--tracking-heading); overflow-wrap: anywhere; }
+.note, .stock { margin: 0; overflow-wrap: anywhere; }
+.note { color: var(--color-muted); font-size: var(--text-small); line-height: 1.6; }
+.stock { font-size: var(--text-label); font-variant-numeric: tabular-nums; }
+.itemActions { display: flex; flex-wrap: wrap; gap: var(--space-1); flex: none; }
+
+/* 빌려 간 사람: 작은 이름표 아래 한 사람씩 */
+.borrowers { display: grid; gap: var(--space-1); margin-top: var(--space-2); font-size: var(--text-small); }
+.borrowers > span { color: var(--color-muted); font-weight: var(--weight-label); }
+.borrowers ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; }
+.borrowers li { display: inline-flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+
+/* 고치는 폼은 그 줄 아래 한 줄을 다 씁니다. */
+.editForm { flex-basis: 100%; padding: var(--space-4); border-radius: var(--radius-control); background: var(--color-subtle); }
+.formRow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; gap: var(--space-4); }
+
+@media (max-width: 760px) {
+  .formRow { grid-template-columns: 1fr; }
+  .itemActions { flex-basis: 100%; }
+}

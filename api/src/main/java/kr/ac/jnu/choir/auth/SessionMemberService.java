@@ -7,6 +7,7 @@ import kr.ac.jnu.choir.common.ApiException;
 import kr.ac.jnu.choir.member.AccountStatus;
 import kr.ac.jnu.choir.member.Member;
 import kr.ac.jnu.choir.member.MemberRepository;
+import kr.ac.jnu.choir.member.MemberType;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -41,6 +42,15 @@ public class SessionMemberService {
         Member member = current(request);
         if (member.getStatus() != AccountStatus.APPROVED) {
             throw new ApiException(HttpStatus.FORBIDDEN, "APPROVAL_REQUIRED", "가입 승인 후 이용할 수 있습니다.");
+        }
+        return member;
+    }
+
+    // 회비와 비품처럼 지금 활동하는 단원의 일에 씁니다. 사이트 관리자는 단원 구분이 없어도 됩니다.
+    public Member requireActive(HttpServletRequest request) {
+        Member member = requireApproved(request);
+        if (!member.isAdmin() && member.getMemberType() != MemberType.ACTIVE) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACTIVE_MEMBER_REQUIRED", "활동 단원만 이용할 수 있습니다.");
         }
         return member;
     }

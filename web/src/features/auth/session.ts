@@ -6,7 +6,7 @@ export type Role = "PRESIDENT" | "VICE_PRESIDENT" | "TREASURER" | "DEPARTMENT_HE
 export type Department = "PLANNING_PR" | "MANAGEMENT";
 export type Unit = "PLANNING" | "PR" | "SCORES" | "SUPPLIES";
 export type Permission = "MANAGE_SITE_ADMINS" | "MANAGE_ROLES" | "REVOKE_ACCESS" | "MANAGE_ALLOWLIST"
-  | "APPROVE_APPLICATIONS" | "MANAGE_RECRUITMENT" | "MANAGE_FULL_REHEARSALS" | "MANAGE_PART_REHEARSALS" | "MANAGE_PART_ATTENDANCE" | "MANAGE_EVENTS"
+  | "APPROVE_APPLICATIONS" | "MANAGE_RECRUITMENT" | "MANAGE_FULL_REHEARSALS" | "MANAGE_PART_REHEARSALS" | "MANAGE_PART_ATTENDANCE" | "MANAGE_EVENTS" | "MANAGE_LEDGER" | "MANAGE_SUPPLIES"
   | "WRITE_MINUTES" | "DELETE_MINUTES" | "VIEW_MEMBERS" | "VIEW_MINUTES";
 export type MemberRoleItem = { id: number; role: Role; department: Department | null; unit: Unit | null; part: Part | null };
 
@@ -50,6 +50,11 @@ export function canManageRoster(session: MemberSession | null | undefined,
     return can(session, "MANAGE_PART_ATTENDANCE") || (event.part != null && leadParts(session).includes(event.part));
   }
   return can(session, "MANAGE_EVENTS");
+}
+
+// 회비 사용 내역과 비품 대여처럼 지금 활동하는 단원의 일에 씁니다. 서버의 requireActive와 같습니다.
+export function isActiveMember(session: MemberSession | null | undefined): boolean {
+  return Boolean(session && session.status === "APPROVED" && (session.admin || session.memberType === "ACTIVE"));
 }
 
 // 회원 메뉴에 "운영진"을 보여 줄지 정합니다. 회의록 보기는 모든 활동 단원의 권한이라 제외합니다.
