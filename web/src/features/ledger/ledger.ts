@@ -2,8 +2,10 @@ import { apiRequest } from "../../lib/api";
 import { shortDate } from "../../lib/seoulDate";
 
 export type LedgerKind = "INCOME" | "EXPENSE";
+// version은 화면이 이 줄을 본 판입니다. 고치거나 지울 때 돌려보내면, 그사이 다른 사람이 바꾼 줄은 서버가 받지 않습니다.
 export type LedgerEntry = {
   id: number; occurredOn: string; kind: LedgerKind; title: string; amount: number; memo: string; deleted: boolean; edited: boolean;
+  version: number;
 };
 // balance는 모든 해의 잔액이고, income과 expense, entries는 고른 해(year)의 것입니다.
 export type Ledger = { balance: number; years: number[]; year: number; income: number; expense: number; entries: LedgerEntry[] };
@@ -42,9 +44,9 @@ const json = (method: string, body: unknown): RequestInit => ({ method, headers:
 export function getLedger(year?: number): Promise<Ledger> { return apiRequest(year === undefined ? "/ledger" : `/ledger?year=${year}`); }
 export function getLedgerHistory(id: number): Promise<LedgerLog[]> { return apiRequest(`/ledger/${id}/history`); }
 export function createLedgerEntry(input: LedgerInput): Promise<LedgerEntry> { return apiRequest("/admin/ledger", json("POST", input)); }
-export function updateLedgerEntry(id: number, input: LedgerInput, reason: string): Promise<LedgerEntry> {
-  return apiRequest(`/admin/ledger/${id}`, json("PUT", { ...input, reason }));
+export function updateLedgerEntry(id: number, input: LedgerInput, reason: string, version: number): Promise<LedgerEntry> {
+  return apiRequest(`/admin/ledger/${id}`, json("PUT", { ...input, reason, version }));
 }
-export function deleteLedgerEntry(id: number, reason: string): Promise<void> {
-  return apiRequest(`/admin/ledger/${id}/delete`, json("POST", { reason }));
+export function deleteLedgerEntry(id: number, reason: string, version: number): Promise<void> {
+  return apiRequest(`/admin/ledger/${id}/delete`, json("POST", { reason, version }));
 }

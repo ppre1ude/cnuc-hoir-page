@@ -11,6 +11,8 @@ CREATE TABLE ledger_entry (
     created_at TIMESTAMP(6) NOT NULL,
     updated_at TIMESTAMP(6) NOT NULL,
     deleted_at TIMESTAMP(6),
+    -- 줄의 판입니다. 고치거나 지울 때마다 1씩 오릅니다. 화면이 본 판과 다르면 그사이 다른 사람이 바꾼 것이라 받지 않습니다.
+    version INTEGER NOT NULL DEFAULT 1,
     CONSTRAINT ck_ledger_entry_kind CHECK (kind IN ('INCOME', 'EXPENSE')),
     CONSTRAINT ck_ledger_entry_amount CHECK (amount > 0)
 );

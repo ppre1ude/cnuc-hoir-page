@@ -3,13 +3,16 @@
 import { BackLink, Button, Feedback, Field, Form, Input, List, PageHeader, Panel, Row, SkeletonRows, StatusBadge } from "../../components/ui";
 import ui from "../../components/ui/ui.module.css";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiRequestError } from "../../lib/api";
-import { seoulDay, shortDate } from "../../lib/seoulDate";
+import { shortDate } from "../../lib/seoulDate";
+import { seoulDateKey } from "../event/events";
 import { borrowSupply, createSupply, deleteSupply, getSupplies, parseQuantity, returnLoan, stockLabel, updateSupply, type SupplyItem } from "./supplies";
 import styles from "./Supply.module.css";
 
 const failure = (caught: unknown) => caught instanceof ApiRequestError ? caught.message : "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+const ADD_BUTTON = "supply-add";
+const editButton = (id: number) => `supply-${id}-edit`;
 
 // 동아리방 비품입니다. 활동 단원은 남은 수량과 빌려 간 사람을 보고 직접 빌리고 반납합니다.
 // manage이면 비품 담당이 쓰는 비품 관리 화면이 되어 비품을 더하고 고치고 지우며, 반납을 잊은 대여를 대신 정리합니다.
@@ -20,16 +23,28 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
   const [error, setError] = useState("");
+  // 새 비품 폼과 고치는 폼은 따로 엽니다. 하나를 연다고 다른 폼이 닫혀 쓰던 내용이 사라지면 안 됩니다.
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
+  const focusAfter = useRef<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    getSupplies().then((value) => { if (alive) { setItems(value); setFailed(false); } }).catch(() => { if (alive) setFailed(true); });
+    getSupplies().then((value) => { if (alive) { setItems(value); setFailed(false); setBusy(false); } })
+      .catch(() => { if (alive) { setFailed(true); setBusy(false); } });
     return () => { alive = false; };
   }, [reload]);
 
+  // 폼이 닫히면 그 폼을 연 버튼으로 초점을 돌려줍니다. 목록을 다시 받는 동안에는 버튼이 잠겨 있어, 다 받은 뒤에 옮깁니다.
+  useEffect(() => {
+    const id = focusAfter.current;
+    if (!id || busy) return;
+    focusAfter.current = null;
+    (document.getElementById(id) ?? document.getElementById(ADD_BUTTON))?.focus();
+  });
+
   // 되든 안 되든 목록을 다시 받습니다. 거절은 대개 그사이 다른 사람이 먼저 빌렸거나 반납했다는 뜻입니다.
+  // 버튼은 목록을 다시 받은 뒤에 풉니다. 옛 목록의 빌리기를 한 번 더 누르면 빌려졌는데도 이미 빌렸다고 뜹니다.
   async function act(run: () => Promise<unknown>, message: string) {
     if (busy) return;
     setBusy(true);
@@ -40,12 +55,16 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
       setDone(message);
     } catch (caught) {
       setError(failure(caught));
-    } finally {
-      setBusy(false);
-      setReload((count) => count + 1);
     }
+    setReload((count) => count + 1);
   }
-  const saved = (message: string) => { setAdding(false); setEditing(null); setError(""); setDone(message); setReload((count) => count + 1); };
+  const saved = (focus: string) => (message: string) => {
+    focusAfter.current = focus;
+    setError("");
+    setDone(message);
+    setBusy(true);
+    setReload((count) => count + 1);
+  };
   const remove = (item: SupplyItem) => {
     if (window.confirm("이 비품을 목록에서 지울까요?")) void act(() => deleteSupply(item.id), "비품을 지웠습니다.");
   };
@@ -54,13 +73,16 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
   return <Shell {...(manage ? {} : { id: "member-content", tabIndex: -1 })} className={manage ? ui.page : ui.readingPage}>
     {!manage && <BackLink href="/resources">← 자료실</BackLink>}
     <PageHeader title={manage ? "비품 관리" : "비품 대여"}
-      actions={manage ? <Button variant="primary" onClick={() => { setAdding(true); setEditing(null); setDone(""); setError(""); }}>비품 더하기</Button> : undefined} />
+      actions={manage ? <Button id={ADD_BUTTON} variant="primary" onClick={() => { setAdding(true); setDone(""); setError(""); }}>비품 더하기</Button> : undefined} />
     <p className={ui.muted}>{manage
       ? "비품을 더하고 수량과 보관 위치를 고칩니다. 반납을 잊은 대여는 빌려 간 사람 옆의 반납 처리로 정리합니다."
       : "동아리방 비품을 가져갈 때 빌리기를, 제자리에 돌려놓은 뒤 반납을 눌러 주세요. 누가 빌려 갔는지는 활동 단원 모두에게 보입니다."}</p>
     {done && <Feedback>{done}</Feedback>}
     {error && <Feedback tone="error">{error}</Feedback>}
-    {adding && <Panel className={styles.newItem}><SupplyItemForm onSaved={saved} onCancel={() => setAdding(false)} /></Panel>}
+    {adding && <Panel className={styles.newItem}>
+      <SupplyItemForm onSaved={(message) => { setAdding(false); saved(ADD_BUTTON)(message); }}
+        onCancel={() => { focusAfter.current = ADD_BUTTON; setAdding(false); }} />
+    </Panel>}
     {failed && <Feedback tone="error">비품 목록을 불러오지 못했습니다. <Button variant="secondary" onClick={() => { setFailed(false); setItems(null); setReload((count) => count + 1); }}>다시 시도</Button></Feedback>}
     {!items && !failed && <SkeletonRows count={4} label="비품 목록을 불러오는 중입니다." />}
     {items && !failed && items.length === 0 && <p className={ui.muted}>{manage ? "등록된 비품이 없습니다. 비품 더하기로 첫 비품을 올려 주세요." : "등록된 비품이 없습니다."}</p>}
@@ -77,7 +99,7 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
           {item.loans.length > 0 && <div className={styles.borrowers}>
             <span aria-hidden="true">빌려 간 사람</span>
             <ul role="list" aria-label={`${item.name} 빌려 간 사람`}>{item.loans.map((loan) => <li key={loan.id}>
-              {loan.memberName} ({shortDate(seoulDay(loan.borrowedAt))})
+              {loan.memberName} ({shortDate(seoulDateKey(loan.borrowedAt))})
               {manage && <Button variant="ghost" size="small" disabled={busy} aria-label={`${loan.memberName} ${item.name} 반납 처리`}
                 onClick={() => act(() => returnLoan(loan.id), "반납 처리했습니다.")}>반납 처리</Button>}
             </li>)}</ul>
@@ -89,13 +111,14 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
           {!manage && !mine && item.available > 0 && <Button disabled={busy} aria-label={`${item.name} 빌리기`}
             onClick={() => act(() => borrowSupply(item.id), "빌렸습니다. 제자리에 돌려놓은 뒤 반납을 눌러 주세요.")}>빌리기</Button>}
           {manage && <>
-            <Button variant="ghost" size="small" disabled={busy} aria-label={`${item.name} 고치기`} aria-expanded={editing === item.id}
-              onClick={() => { setEditing(editing === item.id ? null : item.id); setAdding(false); setDone(""); setError(""); }}>고치기</Button>
+            <Button id={editButton(item.id)} variant="ghost" size="small" disabled={busy} aria-label={`${item.name} 고치기`} aria-expanded={editing === item.id}
+              onClick={() => { setEditing(editing === item.id ? null : item.id); setDone(""); setError(""); }}>고치기</Button>
             <Button variant="ghost" size="small" disabled={busy} aria-label={`${item.name} 지우기`} onClick={() => remove(item)}>지우기</Button>
           </>}
         </div>
         {manage && editing === item.id && <div className={styles.editForm}>
-          <SupplyItemForm item={item} onSaved={saved} onCancel={() => setEditing(null)} />
+          <SupplyItemForm item={item} onSaved={(message) => { setEditing(null); saved(editButton(item.id))(message); }}
+            onCancel={() => { focusAfter.current = editButton(item.id); setEditing(null); }} />
         </div>}
       </Row>;
     })}</List>}

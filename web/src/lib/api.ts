@@ -114,7 +114,8 @@ async function send<T>(path: string, init: RequestInit | undefined, method: stri
       if (response.status === 401) redirectTo(loginPath(window.location));
       if (response.status === 403 && error.code === "APPROVAL_REQUIRED") redirectTo("/application-status");
     }
-    if (response.status === 403 && error.code === "PERMISSION_REQUIRED") {
+    // 화면을 켜 둔 사이 직책이나 단원 구분이 바뀐 경우입니다. 세션을 다시 받아야 화면이 맞는 안내로 바뀝니다.
+    if (response.status === 403 && (error.code === "PERMISSION_REQUIRED" || error.code === "ACTIVE_MEMBER_REQUIRED")) {
       permissionDeniedListeners.forEach((listener) => listener());
     }
     throw new ApiRequestError(response.status, error.code ?? "REQUEST_FAILED",

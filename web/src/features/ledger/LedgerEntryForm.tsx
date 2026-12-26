@@ -5,17 +5,19 @@ import ui from "../../components/ui/ui.module.css";
 
 import { useState, type FormEvent } from "react";
 import { ApiRequestError } from "../../lib/api";
-import { seoulDay } from "../../lib/seoulDate";
+import { seoulDateKey } from "../event/events";
 import { createLedgerEntry, deleteLedgerEntry, kindLabel, parseAmount, updateLedgerEntry, won, type LedgerEntry, type LedgerKind } from "./ledger";
 import styles from "./Ledger.module.css";
 
 const failure = (caught: unknown, fallback: string) => caught instanceof ApiRequestError ? caught.message : fallback;
+// 그사이 다른 사람이 이 줄을 바꿨거나 지웠을 때의 거절입니다. 낡은 값이 담긴 폼을 그대로 두면 다시 눌러 덮어쓰게 됩니다.
+const isStale = (caught: unknown): caught is ApiRequestError => caught instanceof ApiRequestError && caught.status === 409;
 
-// 새 내역 쓰기와 고치기가 함께 쓰는 폼입니다. 고칠 때는 이유를 적어야 저장할 수 있습니다.
-export function LedgerEntryForm({ entry, onSaved, onCancel }: {
-  entry?: LedgerEntry; onSaved: (message: string) => void; onCancel: () => void;
+// 새 내역 쓰기와 고치기가 함께 쓰는 폼입니다. 고칠 때는 이유를 적어야 저장할 수 있고, 같은 해 안에서만 날짜를 바꿉니다.
+export function LedgerEntryForm({ entry, onSaved, onStale, onCancel }: {
+  entry?: LedgerEntry; onSaved: (message: string, saved: LedgerEntry) => void; onStale?: (message: string) => void; onCancel: () => void;
 }) {
-  const [occurredOn, setOccurredOn] = useState(() => entry?.occurredOn ?? seoulDay());
+  const [occurredOn, setOccurredOn] = useState(() => entry?.occurredOn ?? seoulDateKey(new Date()));
   const [kind, setKind] = useState<LedgerKind>(entry?.kind ?? "EXPENSE");
   const [title, setTitle] = useState(entry?.title ?? "");
   const [amountText, setAmountText] = useState(entry ? String(entry.amount) : "");
@@ -25,6 +27,7 @@ export function LedgerEntryForm({ entry, onSaved, onCancel }: {
   const [error, setError] = useState("");
   const amount = parseAmount(amountText);
   const id = entry ? `ledger-${entry.id}` : "ledger-new";
+  const year = entry?.occurredOn.slice(0, 4);
   const disabled = busy || !occurredOn || !title.trim() || amount === null || (entry !== undefined && !reason.trim());
 
   async function save(event: FormEvent) {
@@ -34,10 +37,10 @@ export function LedgerEntryForm({ entry, onSaved, onCancel }: {
     setBusy(true);
     setError("");
     try {
-      if (entry) await updateLedgerEntry(entry.id, input, reason.trim());
-      else await createLedgerEntry(input);
-      onSaved(entry ? "내역을 고쳤습니다." : "내역을 적었습니다.");
+      const saved = entry ? await updateLedgerEntry(entry.id, input, reason.trim(), entry.version) : await createLedgerEntry(input);
+      onSaved(entry ? "내역을 고쳤습니다." : "내역을 적었습니다.", saved);
     } catch (caught) {
+      if (onStale && isStale(caught)) { onStale(caught.message); return; }
       setError(failure(caught, "내역을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."));
       setBusy(false);
     }
@@ -45,8 +48,10 @@ export function LedgerEntryForm({ entry, onSaved, onCancel }: {
 
   return <Form onSubmit={save} noValidate aria-label={entry ? `${entry.title} 고치기` : "새 내역"}>
     <div className={styles.formRow}>
-      <Field id={`${id}-date`} label="날짜">
-        <Input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} required />
+      {/* 해를 옮기면 그 줄이 원래 해의 표에서 표시 없이 빠집니다. 서버도 받지 않습니다. */}
+      <Field id={`${id}-date`} label="날짜" hint={entry ? "같은 해 안에서만 고칠 수 있습니다. 해가 다르면 이 내역을 지우고 새로 적어 주세요." : undefined}>
+        <Input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} required
+          {...(year ? { min: `${year}-01-01`, max: `${year}-12-31` } : {})} />
       </Field>
       <Field id={`${id}-kind`} label="구분">
         <Select value={kind} onChange={(event) => setKind(event.target.value as LedgerKind)}>
@@ -77,7 +82,9 @@ export function LedgerEntryForm({ entry, onSaved, onCancel }: {
 }
 
 // 지울 때도 이유를 받습니다. 지운 줄은 목록에 남고 합계에서만 빠집니다.
-export function LedgerDeleteForm({ entry, onDeleted, onCancel }: { entry: LedgerEntry; onDeleted: (message: string) => void; onCancel: () => void }) {
+export function LedgerDeleteForm({ entry, onDeleted, onStale, onCancel }: {
+  entry: LedgerEntry; onDeleted: (message: string) => void; onStale: (message: string) => void; onCancel: () => void;
+}) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -88,9 +95,10 @@ export function LedgerDeleteForm({ entry, onDeleted, onCancel }: { entry: Ledger
     setBusy(true);
     setError("");
     try {
-      await deleteLedgerEntry(entry.id, reason.trim());
+      await deleteLedgerEntry(entry.id, reason.trim(), entry.version);
       onDeleted("내역을 지웠습니다.");
     } catch (caught) {
+      if (isStale(caught)) { onStale(caught.message); return; }
       setError(failure(caught, "내역을 지우지 못했습니다. 잠시 후 다시 시도해 주세요."));
       setBusy(false);
     }

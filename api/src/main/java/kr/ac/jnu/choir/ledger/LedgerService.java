@@ -24,8 +24,10 @@ public class LedgerService {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     // 해를 잘못 친 날짜가 해 목록을 어지럽히지 않게 2000년부터 내년까지만 받습니다.
     private static final int FIRST_YEAR = 2000;
+    // 판(version)은 줄에 직접 둡니다. 줄을 잠그고 기다린 뒤 다시 읽히는 것은 그 줄뿐이라, 다른 표를 세어 판으로 삼으면
+    // 방금 끝난 다른 사람의 변경을 놓칩니다.
     private static final String COLUMNS = "e.id,e.occurred_on,e.kind,e.title,e.amount,e.memo,e.deleted_at IS NOT NULL,"
-            + "EXISTS (SELECT 1 FROM ledger_entry_log l WHERE l.entry_id = e.id AND l.action = 'UPDATE')";
+            + "EXISTS (SELECT 1 FROM ledger_entry_log l WHERE l.entry_id = e.id AND l.action = 'UPDATE'),e.version";
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
@@ -84,25 +86,31 @@ public class LedgerService {
     }
 
     @Transactional
-    public Entry update(long id, LocalDate occurredOn, Kind kind, String title, long amount, String memo, String reason, Member actor) {
+    public Entry update(long id, LocalDate occurredOn, Kind kind, String title, long amount, String memo, String reason, int version,
+            Member actor) {
         check(occurredOn);
-        Entry current = editable(id);
+        Entry current = editable(id, version);
+        // 해를 옮기면 그 줄이 원래 해의 표와 합계에서 표시 없이 빠집니다. 지우고 새로 적게 해서 원래 해에 삭제됨 줄이 남게 합니다.
+        if (current.occurredOn().getYear() != occurredOn.getYear()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "LEDGER_YEAR_CHANGED",
+                    "다른 해의 날짜로는 고칠 수 없습니다. 이 내역을 지우고 그 해의 날짜로 새로 적어 주세요.");
+        }
         if (current.occurredOn().equals(occurredOn) && current.kind() == kind && current.title().equals(title.strip())
                 && current.amount() == amount && current.memo().equals(memo.strip())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "LEDGER_ENTRY_UNCHANGED", "바뀐 내용이 없습니다.");
         }
         Timestamp now = Timestamp.from(clock.instant());
-        jdbc.update("UPDATE ledger_entry SET occurred_on = ?, kind = ?, title = ?, amount = ?, memo = ?, updated_at = ? WHERE id = ?",
+        jdbc.update("UPDATE ledger_entry SET occurred_on = ?, kind = ?, title = ?, amount = ?, memo = ?, updated_at = ?, version = version + 1 WHERE id = ?",
                 occurredOn, kind.name(), title.strip(), amount, memo.strip(), now, id);
         log(id, "UPDATE", reason.strip(), actor, now);
         return locked(id);
     }
 
     @Transactional
-    public void delete(long id, String reason, Member actor) {
-        editable(id);
+    public void delete(long id, String reason, int version, Member actor) {
+        editable(id, version);
         Timestamp now = Timestamp.from(clock.instant());
-        jdbc.update("UPDATE ledger_entry SET deleted_at = ?, updated_at = ? WHERE id = ?", now, now, id);
+        jdbc.update("UPDATE ledger_entry SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE id = ?", now, now, id);
         log(id, "DELETE", reason.strip(), actor, now);
     }
 
@@ -113,9 +121,15 @@ public class LedgerService {
         return rows.getFirst();
     }
 
-    private Entry editable(long id) {
+    // 지운 줄은 다시 바꿀 수 없습니다. 화면이 본 판이 지금의 판과 다르면 그사이 다른 사람이 바꾼 것입니다.
+    // 그대로 받으면 낡은 화면의 값이 방금 고친 값을 조용히 되돌리므로 받지 않습니다.
+    private Entry editable(long id, int version) {
         Entry entry = locked(id);
         if (entry.deleted()) throw new ApiException(HttpStatus.CONFLICT, "LEDGER_ENTRY_DELETED", "이미 지운 내역입니다.");
+        if (entry.version() != version) {
+            throw new ApiException(HttpStatus.CONFLICT, "LEDGER_ENTRY_CHANGED",
+                    "그사이 다른 사람이 이 내역을 바꿨습니다. 바뀐 내용을 확인한 뒤 다시 해 주세요.");
+        }
         return entry;
     }
 
@@ -137,7 +151,7 @@ public class LedgerService {
 
     private static Entry entry(ResultSet rs, int row) throws SQLException {
         return new Entry(rs.getLong(1), rs.getObject(2, LocalDate.class), Kind.valueOf(rs.getString(3)), rs.getString(4), rs.getLong(5),
-                rs.getString(6), rs.getBoolean(7), rs.getBoolean(8));
+                rs.getString(6), rs.getBoolean(7), rs.getBoolean(8), rs.getInt(9));
     }
 
     private static ApiException notFound() {
@@ -145,7 +159,9 @@ public class LedgerService {
     }
 
     public enum Kind { INCOME, EXPENSE }
-    public record Entry(long id, LocalDate occurredOn, Kind kind, String title, long amount, String memo, boolean deleted, boolean edited) {}
+    // version은 화면이 이 줄을 본 판입니다. 고치거나 지울 때 돌려보내, 그사이 다른 사람이 바꿨는지 가립니다.
+    public record Entry(long id, LocalDate occurredOn, Kind kind, String title, long amount, String memo, boolean deleted, boolean edited,
+            int version) {}
     public record Ledger(long balance, List<Integer> years, int year, long income, long expense, List<Entry> entries) {}
     public record Log(String action, LocalDate occurredOn, Kind kind, String title, long amount, String memo, String reason, String actor,
             Instant at) {}

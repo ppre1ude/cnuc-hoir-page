@@ -12,6 +12,12 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import kr.ac.jnu.choir.common.ApiException;
 import kr.ac.jnu.choir.member.Member;
 import kr.ac.jnu.choir.member.MemberRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +55,7 @@ class LedgerTest {
     @Autowired MemberRepository members;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper mapper;
+    @Autowired LedgerService ledgerService;
     MockMvc mvc;
     MockHttpSession treasurer;
     MockHttpSession member;
@@ -95,8 +102,13 @@ class LedgerTest {
                 + ",\"memo\":\"" + memo + "\"}";
     }
 
-    private static String withReason(String entry, String reason) {
-        return entry.substring(0, entry.length() - 1) + ",\"reason\":\"" + reason + "\"}";
+    // 고칠 때는 이유와 함께, 화면이 보여 준 판(version)을 보냅니다. 그사이 다른 사람이 고쳤으면 판이 달라 거절됩니다.
+    private static String withReason(String entry, String reason, int version) {
+        return entry.substring(0, entry.length() - 1) + ",\"reason\":\"" + reason + "\",\"version\":" + version + "}";
+    }
+
+    private static String removal(String reason, int version) {
+        return "{\"reason\":\"" + reason + "\",\"version\":" + version + "}";
     }
 
     private long create(String date, String kind, String title, long amount) throws Exception {
@@ -168,10 +180,10 @@ class LedgerTest {
         String changed = entry("2026-04-11", "EXPENSE", "악보 인쇄와 제본", 54_000, "영수증은 드라이브에 있습니다");
 
         assertThat(send(put("/api/v1/admin/ledger/" + id), treasurer, changed).getStatus()).isEqualTo(400);
-        assertThat(send(put("/api/v1/admin/ledger/" + id), treasurer, withReason(changed, "  ")).getStatus()).isEqualTo(400);
+        assertThat(send(put("/api/v1/admin/ledger/" + id), treasurer, withReason(changed, "  ", 1)).getStatus()).isEqualTo(400);
         assertThat(ledger(member, "?year=2026").get("entries").get(0).get("amount").asLong()).isEqualTo(45_000);
 
-        MockHttpServletResponse updated = send(put("/api/v1/admin/ledger/" + id), treasurer, withReason(changed, "제본비가 빠져 있었습니다"));
+        MockHttpServletResponse updated = send(put("/api/v1/admin/ledger/" + id), treasurer, withReason(changed, "제본비가 빠져 있었습니다", 1));
         assertThat(updated.getStatus()).isEqualTo(200);
         JsonNode entry = ledger(member, "?year=2026").get("entries").get(0);
         assertThat(entry.get("title").asString()).isEqualTo("악보 인쇄와 제본");
@@ -193,7 +205,7 @@ class LedgerTest {
         assertThat(logs.get(1).get("at").asString()).isNotBlank();
 
         // 바뀐 것이 없으면 고친 기록을 남기지 않습니다.
-        MockHttpServletResponse same = send(put("/api/v1/admin/ledger/" + id), treasurer, withReason(changed, "다시 저장"));
+        MockHttpServletResponse same = send(put("/api/v1/admin/ledger/" + id), treasurer, withReason(changed, "다시 저장", 2));
         assertThat(same.getStatus()).isEqualTo(400);
         assertThat(same.getContentAsString(StandardCharsets.UTF_8)).contains("LEDGER_ENTRY_UNCHANGED");
         assertThat(history(id)).hasSize(2);
@@ -204,7 +216,7 @@ class LedgerTest {
         long wrong = create("2026-03-05", "EXPENSE", "잘못 적은 지출", 70_000);
 
         assertThat(send(post("/api/v1/admin/ledger/" + wrong + "/delete"), treasurer, "{}").getStatus()).isEqualTo(400);
-        assertThat(send(post("/api/v1/admin/ledger/" + wrong + "/delete"), treasurer, "{\"reason\":\"두 번 적었습니다\"}").getStatus()).isEqualTo(204);
+        assertThat(send(post("/api/v1/admin/ledger/" + wrong + "/delete"), treasurer, removal("두 번 적었습니다", 1)).getStatus()).isEqualTo(204);
 
         JsonNode year = ledger(member, "?year=2026");
         assertThat(year.get("balance").asLong()).isEqualTo(300_000);
@@ -219,11 +231,11 @@ class LedgerTest {
         assertThat(logs.get(1).get("actor").asString()).isEqualTo("김총무");
 
         // 지운 줄은 다시 지우거나 고칠 수 없습니다.
-        MockHttpServletResponse again = send(post("/api/v1/admin/ledger/" + wrong + "/delete"), treasurer, "{\"reason\":\"다시\"}");
+        MockHttpServletResponse again = send(post("/api/v1/admin/ledger/" + wrong + "/delete"), treasurer, removal("다시", 2));
         assertThat(again.getStatus()).isEqualTo(409);
         assertThat(again.getContentAsString(StandardCharsets.UTF_8)).contains("LEDGER_ENTRY_DELETED");
         assertThat(send(put("/api/v1/admin/ledger/" + wrong), treasurer,
-                withReason(entry("2026-03-05", "EXPENSE", "되살리기", 1_000, ""), "이유")).getStatus()).isEqualTo(409);
+                withReason(entry("2026-03-05", "EXPENSE", "되살리기", 1_000, ""), "이유", 2)).getStatus()).isEqualTo(409);
         assertThat(history(kept)).hasSize(1);
     }
 
@@ -240,8 +252,8 @@ class LedgerTest {
         long id = mapper.readTree(created.getContentAsString(StandardCharsets.UTF_8)).get("id").asLong();
 
         MockHttpSession vice = session(member("부단장", "VICE_PRESIDENT"));
-        assertThat(send(put("/api/v1/admin/ledger/" + id), vice, withReason(entry("2026-03-02", "INCOME", "고침", 1, ""), "이유")).getStatus()).isEqualTo(403);
-        assertThat(send(post("/api/v1/admin/ledger/" + id + "/delete"), vice, "{\"reason\":\"이유\"}").getStatus()).isEqualTo(403);
+        assertThat(send(put("/api/v1/admin/ledger/" + id), vice, withReason(entry("2026-03-02", "INCOME", "고침", 1, ""), "이유", 1)).getStatus()).isEqualTo(403);
+        assertThat(send(post("/api/v1/admin/ledger/" + id + "/delete"), vice, removal("이유", 1)).getStatus()).isEqualTo(403);
         // 총무여도 CSRF 토큰 없이는 쓰지 못합니다.
         assertThat(mvc.perform(post("/api/v1/admin/ledger").session(treasurer).contentType("application/json").content(body))
                 .andReturn().getResponse().getStatus()).isEqualTo(403);
@@ -292,8 +304,95 @@ class LedgerTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entry", Long.class)).isEqualTo(1);
 
         assertThat(status(get("/api/v1/ledger/999999/history"), member)).isEqualTo(404);
-        assertThat(send(put("/api/v1/admin/ledger/999999"), treasurer, withReason(entry("2026-03-02", "INCOME", "회비", 1_000, ""), "이유")).getStatus()).isEqualTo(404);
-        assertThat(send(post("/api/v1/admin/ledger/999999/delete"), treasurer, "{\"reason\":\"이유\"}").getStatus()).isEqualTo(404);
+        assertThat(send(put("/api/v1/admin/ledger/999999"), treasurer, withReason(entry("2026-03-02", "INCOME", "회비", 1_000, ""), "이유", 1)).getStatus()).isEqualTo(404);
+        assertThat(send(post("/api/v1/admin/ledger/999999/delete"), treasurer, removal("이유", 1)).getStatus()).isEqualTo(404);
         assertThat(status(get("/api/v1/ledger?year=1999"), member)).isEqualTo(400);
+    }
+
+    // 해를 옮기는 고치기를 받으면 그 줄이 원래 해의 표와 합계에서 표시 없이 빠집니다. 지우고 새로 적게 해서 원래 해에 삭제됨 줄이 남게 합니다.
+    @Test void editingCannotMoveAnEntryToAnotherYear() throws Exception {
+        long id = create("2026-11-10", "EXPENSE", "대관료", 300_000);
+        MockHttpServletResponse moved = send(put("/api/v1/admin/ledger/" + id), treasurer,
+                withReason(entry("2025-11-10", "EXPENSE", "대관료", 300_000, ""), "날짜를 잘못 적었습니다", 1));
+        assertThat(moved.getStatus()).isEqualTo(400);
+        assertThat(moved.getContentAsString(StandardCharsets.UTF_8)).contains("LEDGER_YEAR_CHANGED");
+        JsonNode year = ledger(member, "?year=2026");
+        assertThat(year.get("expense").asLong()).isEqualTo(300_000);
+        assertThat(year.get("entries").get(0).get("occurredOn").asString()).isEqualTo("2026-11-10");
+        assertThat(ledger(member, "?year=2025").get("entries")).isEmpty();
+        assertThat(history(id)).hasSize(1);
+
+        // 같은 해 안에서는 날짜를 고칠 수 있습니다.
+        assertThat(send(put("/api/v1/admin/ledger/" + id), treasurer,
+                withReason(entry("2026-12-01", "EXPENSE", "대관료", 300_000, ""), "날짜를 잘못 적었습니다", 1)).getStatus()).isEqualTo(200);
+        assertThat(ledger(member, "?year=2026").get("entries").get(0).get("occurredOn").asString()).isEqualTo("2026-12-01");
+    }
+
+    // 낡은 화면에서 고치면 다른 사람이 방금 고친 값을 조용히 되돌리게 됩니다. 화면이 본 판과 지금의 판이 다르면 거절합니다.
+    @Test void staleEditsAndDeletesAreRefused() throws Exception {
+        long id = create("2026-04-10", "EXPENSE", "악보 인쇄", 45_000);
+        assertThat(ledger(member, "?year=2026").get("entries").get(0).get("version").asInt()).isEqualTo(1);
+
+        // 단장이 금액을 고칩니다.
+        MockHttpServletResponse first = send(put("/api/v1/admin/ledger/" + id), session(member("위단장", "PRESIDENT")),
+                withReason(entry("2026-04-10", "EXPENSE", "악보 인쇄", 54_000, ""), "제본비가 빠져 있었습니다", 1));
+        assertThat(first.getStatus()).isEqualTo(200);
+        assertThat(mapper.readTree(first.getContentAsString(StandardCharsets.UTF_8)).get("version").asInt()).isEqualTo(2);
+
+        // 그 전에 표를 열어 둔 총무가 메모만 고쳐 저장합니다. 받아 둔 옛 금액이 함께 가므로 받지 않습니다.
+        MockHttpServletResponse stale = send(put("/api/v1/admin/ledger/" + id), treasurer,
+                withReason(entry("2026-04-10", "EXPENSE", "악보 인쇄", 45_000, "영수증 있음"), "메모 추가", 1));
+        assertThat(stale.getStatus()).isEqualTo(409);
+        assertThat(stale.getContentAsString(StandardCharsets.UTF_8)).contains("LEDGER_ENTRY_CHANGED");
+        MockHttpServletResponse staleDelete = send(post("/api/v1/admin/ledger/" + id + "/delete"), treasurer, removal("두 번 적었습니다", 1));
+        assertThat(staleDelete.getStatus()).isEqualTo(409);
+        assertThat(staleDelete.getContentAsString(StandardCharsets.UTF_8)).contains("LEDGER_ENTRY_CHANGED");
+
+        JsonNode kept = ledger(member, "?year=2026").get("entries").get(0);
+        assertThat(kept.get("amount").asLong()).isEqualTo(54_000);
+        assertThat(kept.get("memo").asString()).isEmpty();
+        assertThat(kept.get("deleted").asBoolean()).isFalse();
+        assertThat(texts(history(id), "action")).containsExactly("CREATE", "UPDATE");
+
+        // 판을 보내지 않은 요청은 받지 않고, 지금의 판을 보내면 됩니다.
+        assertThat(send(post("/api/v1/admin/ledger/" + id + "/delete"), treasurer, "{\"reason\":\"이유\"}").getStatus()).isEqualTo(400);
+        assertThat(send(put("/api/v1/admin/ledger/" + id), treasurer,
+                withReason(entry("2026-04-10", "EXPENSE", "악보 인쇄", 54_000, "영수증 있음"), "메모 추가", 2)).getStatus()).isEqualTo(200);
+        assertThat(send(post("/api/v1/admin/ledger/" + id + "/delete"), treasurer, removal("두 번 적었습니다", 3)).getStatus()).isEqualTo(204);
+    }
+
+    // 같은 줄을 한 사람은 고치고 한 사람은 지우려고 동시에 눌러도, 먼저 닿은 한쪽만 되고 기록은 그 한 줄만 남습니다.
+    @Test void simultaneousEditAndDeleteLetOnlyOneThrough() throws Exception {
+        Member president = member("위단장", "PRESIDENT");
+        Member treasurerMember = member("박총무", "TREASURER");
+        for (int round = 0; round < 5; round++) {
+            long id = create("2026-05-0" + (round + 1), "EXPENSE", "간식 " + round, 10_000);
+            CountDownLatch start = new CountDownLatch(1);
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            Future<Boolean> edit = pool.submit(() -> {
+                start.await();
+                try {
+                    ledgerService.update(id, java.time.LocalDate.parse("2026-05-10"), LedgerService.Kind.EXPENSE, "간식", 12_000, "", "금액 정정", 1, president);
+                    return true;
+                } catch (ApiException refused) {
+                    return false;
+                }
+            });
+            Future<Boolean> removal = pool.submit(() -> {
+                start.await();
+                try {
+                    ledgerService.delete(id, "두 번 적음", 1, treasurerMember);
+                    return true;
+                } catch (ApiException refused) {
+                    return false;
+                }
+            });
+            start.countDown();
+            boolean edited = edit.get(20, TimeUnit.SECONDS);
+            boolean removed = removal.get(20, TimeUnit.SECONDS);
+            pool.shutdown();
+            assertThat(edited ^ removed).as("round " + round).isTrue();
+            assertThat(texts(history(id), "action")).as("round " + round).containsExactly("CREATE", edited ? "UPDATE" : "DELETE");
+        }
     }
 }

@@ -170,3 +170,42 @@ test("비품 관리에서는 빌려 간 사람 옆의 반납 처리로 대신 �
   await waitFor(() => expect(api.returnLoan).toHaveBeenCalledWith(11));
   expect(await screen.findByText("반납 처리했습니다.")).toBeInTheDocument();
 });
+
+test("비품 더하기 폼을 쓰다가 다른 비품의 고치기를 눌러도 입력이 남는다", async () => {
+  render(<SuppliesPage manage />);
+  await screen.findByRole("list", { name: "비품 목록" });
+  fireEvent.click(screen.getByRole("button", { name: "비품 더하기" }));
+  fireEvent.change(within(screen.getByRole("form", { name: "새 비품" })).getByLabelText("이름"), { target: { value: "쓰던 이름" } });
+  fireEvent.click(row("보면대").getByRole("button", { name: "보면대 고치기" }));
+  expect(screen.getByRole("form", { name: "보면대 고치기" })).toBeInTheDocument();
+  expect(within(screen.getByRole("form", { name: "새 비품" })).getByLabelText("이름")).toHaveValue("쓰던 이름");
+  fireEvent.click(screen.getByRole("button", { name: "비품 더하기" }));
+  expect(screen.getByRole("form", { name: "보면대 고치기" })).toBeInTheDocument();
+});
+
+// 빌린 직후의 목록은 아직 옛 목록입니다. 그 사이에 한 번 더 누르면 빌려졌는데도 "이미 빌린 비품"이라고 뜹니다.
+test("빌린 뒤 목록을 다시 받을 때까지 버튼을 잠근다", async () => {
+  render(<SuppliesPage />);
+  await screen.findByRole("list", { name: "비품 목록" });
+  let arrive: (value: SupplyItem[]) => void = () => {};
+  api.getSupplies.mockReturnValue(new Promise<SupplyItem[]>((resolve) => { arrive = resolve; }));
+  fireEvent.click(row("보면대").getByRole("button", { name: "보면대 빌리기" }));
+  expect(await screen.findByText("빌렸습니다. 제자리에 돌려놓은 뒤 반납을 눌러 주세요.")).toBeInTheDocument();
+  expect(row("보면대").getByRole("button", { name: "보면대 빌리기" })).toBeDisabled();
+  expect(row("튜너").getByRole("button", { name: "튜너 반납" })).toBeDisabled();
+
+  const after = items();
+  after[0] = { ...after[0], available: 7, loans: [...after[0].loans, { id: 99, memberName: "단원", borrowedAt: "2026-12-27T03:00:00Z", mine: true }] };
+  arrive(after);
+  expect(await row("보면대").findByRole("button", { name: "보면대 반납" })).toBeEnabled();
+});
+
+test("비품을 고쳐 저장하면 초점이 그 비품의 고치기 버튼으로 돌아간다", async () => {
+  api.updateSupply.mockResolvedValue(items()[0]);
+  render(<SuppliesPage manage />);
+  await screen.findByRole("list", { name: "비품 목록" });
+  fireEvent.click(row("보면대").getByRole("button", { name: "보면대 고치기" }));
+  fireEvent.click(within(screen.getByRole("form", { name: "보면대 고치기" })).getByRole("button", { name: "저장" }));
+  expect(await screen.findByText("비품을 고쳤습니다.")).toBeInTheDocument();
+  await waitFor(() => expect(row("보면대").getByRole("button", { name: "보면대 고치기" })).toHaveFocus());
+});

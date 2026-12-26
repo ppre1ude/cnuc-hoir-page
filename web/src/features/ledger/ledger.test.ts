@@ -43,14 +43,14 @@ test("해를 고르지 않으면 올해를 서버가 정하고, 고르면 그 �
   expect(apiRequest).toHaveBeenLastCalledWith("/ledger/7/history");
 });
 
-test("고칠 때와 지울 때는 이유를 함께 보낸다", async () => {
+test("고칠 때와 지울 때는 이유와 화면이 본 판을 함께 보낸다", async () => {
   const input = { occurredOn: "2026-04-10", kind: "EXPENSE" as const, title: "악보 인쇄", amount: 45000, memo: "" };
   await createLedgerEntry(input);
   expect(apiRequest).toHaveBeenLastCalledWith("/admin/ledger", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
-  await updateLedgerEntry(7, input, "제본비 누락");
+  await updateLedgerEntry(7, input, "제본비 누락", 2);
   expect(apiRequest).toHaveBeenLastCalledWith("/admin/ledger/7", { method: "PUT", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...input, reason: "제본비 누락" }) });
-  await deleteLedgerEntry(7, "두 번 적음");
+    body: JSON.stringify({ ...input, reason: "제본비 누락", version: 2 }) });
+  await deleteLedgerEntry(7, "두 번 적음", 3);
   expect(apiRequest).toHaveBeenLastCalledWith("/admin/ledger/7/delete", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reason: "두 번 적음" }) });
+    body: JSON.stringify({ reason: "두 번 적음", version: 3 }) });
 });

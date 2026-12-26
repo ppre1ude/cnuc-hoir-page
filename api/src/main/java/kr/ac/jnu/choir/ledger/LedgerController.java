@@ -11,7 +11,6 @@ import java.time.LocalDate;
 import java.util.List;
 import kr.ac.jnu.choir.auth.Permission;
 import kr.ac.jnu.choir.auth.SessionMemberService;
-import kr.ac.jnu.choir.common.ApiException;
 import kr.ac.jnu.choir.member.Member;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -56,24 +55,24 @@ public class LedgerController {
     }
 
     @PutMapping("/admin/ledger/{id}")
-    public LedgerService.Entry update(HttpServletRequest request, @PathVariable long id, @Valid @RequestBody EntryInput body) {
+    public LedgerService.Entry update(HttpServletRequest request, @PathVariable long id, @Valid @RequestBody EntryUpdate body) {
         Member actor = sessions.require(request, Permission.MANAGE_LEDGER);
-        if (body.reason() == null || body.reason().isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "REASON_REQUIRED", "고친 이유를 적어 주세요.");
-        }
-        return ledger.update(id, body.occurredOn(), body.kind(), body.title(), body.amount(), body.memo(), body.reason(), actor);
+        return ledger.update(id, body.occurredOn(), body.kind(), body.title(), body.amount(), body.memo(), body.reason(), body.version(), actor);
     }
 
     // 이유를 함께 받아야 해서 DELETE 대신 POST입니다. 중계가 DELETE의 본문을 지키는지 확인하지 못했습니다.
     @PostMapping("/admin/ledger/{id}/delete")
-    public ResponseEntity<Void> delete(HttpServletRequest request, @PathVariable long id, @Valid @RequestBody ReasonInput body) {
+    public ResponseEntity<Void> delete(HttpServletRequest request, @PathVariable long id, @Valid @RequestBody Removal body) {
         Member actor = sessions.require(request, Permission.MANAGE_LEDGER);
-        ledger.delete(id, body.reason(), actor);
+        ledger.delete(id, body.reason(), body.version(), actor);
         return ResponseEntity.noContent().build();
     }
 
-    // reason은 고칠 때만 씁니다. 새로 쓸 때는 비워 둡니다.
     public record EntryInput(@NotNull LocalDate occurredOn, @NotNull LedgerService.Kind kind, @NotBlank @Size(max = 100) String title,
-            @NotNull @Min(1) @Max(1_000_000_000) Long amount, @NotNull @Size(max = 1000) String memo, @Size(max = 200) String reason) {}
-    public record ReasonInput(@NotBlank @Size(max = 200) String reason) {}
+            @NotNull @Min(1) @Max(1_000_000_000) Long amount, @NotNull @Size(max = 1000) String memo) {}
+    // 고치기와 지우기에는 이유와, 화면이 그 줄을 본 판(version)이 함께 옵니다.
+    public record EntryUpdate(@NotNull LocalDate occurredOn, @NotNull LedgerService.Kind kind, @NotBlank @Size(max = 100) String title,
+            @NotNull @Min(1) @Max(1_000_000_000) Long amount, @NotNull @Size(max = 1000) String memo,
+            @NotBlank @Size(max = 200) String reason, @NotNull @Min(1) Integer version) {}
+    public record Removal(@NotBlank @Size(max = 200) String reason, @NotNull @Min(1) Integer version) {}
 }

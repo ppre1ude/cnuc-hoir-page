@@ -67,6 +67,19 @@ test("권한 부족 403은 이동하지 않고 등록된 함수에 알립니다"
   expect(listener).toHaveBeenCalledTimes(1);
 });
 
+// 화면을 켜 둔 사이 OB가 된 단원은 회비와 비품 요청에서 이 403을 받습니다. 세션을 다시 받아야 화면이 "활동 단원만" 안내로 바뀝니다.
+test("활동 단원만 쓰는 기능의 403도 이동하지 않고 등록된 함수에 알립니다", async () => {
+  const replace = vi.fn();
+  vi.stubGlobal("window", { location: { origin: "https://choir.example", replace } });
+  const listener = vi.fn();
+  const unsubscribe = onPermissionDenied(listener);
+  respond(403, { code: "ACTIVE_MEMBER_REQUIRED", message: "활동 단원만 이용할 수 있습니다." });
+  await expect(apiRequest("/ledger")).rejects.toMatchObject({ code: "ACTIVE_MEMBER_REQUIRED" });
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(replace).not.toHaveBeenCalled();
+  unsubscribe();
+});
+
 test("쓰기 요청이 끝나면 구독자에게 알리고, 인증 쓰기는 알리지 않습니다", async () => {
   const responses = [
     { ok: true, status: 204 },

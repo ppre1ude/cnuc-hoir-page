@@ -159,8 +159,12 @@ class SupplyTest {
         assertThat(giveBack(first, session(hanbyeol)).getStatus()).isEqualTo(204);
         assertThat(list(session(doyun)).get(0).get("available").asInt()).isEqualTo(1);
         assertThat(code(giveBack(first, session(hanbyeol)))).startsWith("409").contains("LOAN_ALREADY_RETURNED");
+        // 반납한 뒤에는 같은 비품을 다시 빌릴 수 있습니다. 지난 대여가 표에 남아 있어도 막지 않습니다.
+        long again = borrowed(stand, hanbyeol);
+        assertThat(again).isNotEqualTo(first);
+        assertThat(code(borrow(stand, doyun))).startsWith("409").contains("SUPPLY_UNAVAILABLE");
+        assertThat(giveBack(again, session(hanbyeol)).getStatus()).isEqualTo(204);
         borrowed(stand, doyun);
-        // 반납한 뒤에는 같은 비품을 다시 빌릴 수 있습니다.
         long other = create("튜너", 1);
         borrowed(other, hanbyeol);
         List<String> names = new ArrayList<>();
@@ -288,5 +292,20 @@ class SupplyTest {
             assertThat(send(post("/api/v1/admin/supplies"), manager, body).getStatus()).as(body).isEqualTo(400);
         }
         assertThat(list(session(hanbyeol))).isEmpty();
+    }
+
+    // 빌린 채 OB가 된 단원은 포털에서 직접 반납하지 못합니다. 대여는 열린 채 수량을 차지하고, 비품 담당이 대신 닫습니다.
+    @Test void aBorrowerWhoBecameAlumnusNeedsAManagerToReturn() throws Exception {
+        long stand = create("보면대", 1);
+        long loan = borrowed(stand, hanbyeol);
+        jdbc.update("UPDATE member SET member_type = 'OB' WHERE id = ?", hanbyeol.getId());
+
+        assertThat(code(giveBack(loan, session(hanbyeol)))).startsWith("403").contains("ACTIVE_MEMBER_REQUIRED");
+        JsonNode item = list(session(eunsol)).get(0);
+        assertThat(item.get("available").asInt()).isZero();
+        assertThat(item.get("loans").get(0).get("memberName").asString()).isEqualTo("한별");
+
+        assertThat(giveBack(loan, manager).getStatus()).isEqualTo(204);
+        assertThat(list(session(eunsol)).get(0).get("available").asInt()).isEqualTo(1);
     }
 }
