@@ -1,0 +1,74 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { nav } from "../../test/navigation";
+import { FaqManager } from "./FaqManager";
+
+vi.mock("next/navigation", () => import("../../test/navigation"));
+const getAdminFaqs = vi.fn();
+const reorderFaqs = vi.fn();
+vi.mock("./faqs", async (original) => ({
+  ...await original<typeof import("./faqs")>(),
+  getAdminFaqs: () => getAdminFaqs(),
+  reorderFaqs: (ids: number[]) => reorderFaqs(ids),
+}));
+
+const faq = (id: number, question: string, published = true) =>
+  ({ id, question, answer: "답", published, updatedAt: "2026-12-27T00:00:00Z", updatedBy: "운영진" });
+const three = [faq(1, "지원 자격이 있나요?"), faq(2, "회비가 있나요?", false), faq(3, "연습은 언제 하나요?")];
+const questions = () => within(screen.getByRole("list", { name: "질문 목록" })).getAllByRole("link").map((link) => link.textContent);
+
+beforeEach(() => {
+  nav.reset(); nav.pathname = "/admin/faqs";
+  getAdminFaqs.mockReset(); reorderFaqs.mockReset();
+  getAdminFaqs.mockResolvedValue(three);
+  reorderFaqs.mockResolvedValue(undefined);
+});
+afterEach(cleanup);
+
+test("질문마다 수정 화면으로 가는 링크와 게시 상태를 보여 준다", async () => {
+  render(<FaqManager />);
+  expect(await screen.findByRole("link", { name: "회비가 있나요?" })).toHaveAttribute("href", "/admin/faqs/2");
+  const rows = within(screen.getByRole("list", { name: "질문 목록" })).getAllByRole("listitem");
+  expect(rows.map((row) => within(row).getByText(/^(게시|초안)$/).textContent)).toEqual(["게시", "초안", "게시"]);
+  expect(screen.getByRole("link", { name: "새 질문 쓰기" })).toHaveAttribute("href", "/admin/faqs/new");
+});
+
+test("아래로를 누르면 순서를 바꿔 저장하고, 맨 위와 맨 아래는 더 옮길 수 없다", async () => {
+  render(<FaqManager />);
+  fireEvent.click(await screen.findByRole("button", { name: "지원 자격이 있나요? 아래로" }));
+  await waitFor(() => expect(reorderFaqs).toHaveBeenCalledWith([2, 1, 3]));
+  expect(questions()).toEqual(["회비가 있나요?", "지원 자격이 있나요?", "연습은 언제 하나요?"]);
+  await waitFor(() => expect(screen.getByRole("button", { name: "회비가 있나요? 위로" })).toBeDisabled());
+  expect(screen.getByRole("button", { name: "연습은 언제 하나요? 아래로" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "지원 자격이 있나요? 위로" })).toBeEnabled();
+});
+
+test("순서를 저장하지 못하면 알리고 서버의 순서로 되돌린다", async () => {
+  reorderFaqs.mockRejectedValue(new Error("충돌"));
+  render(<FaqManager />);
+  fireEvent.click(await screen.findByRole("button", { name: "지원 자격이 있나요? 아래로" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("순서를 바꾸지 못했습니다.");
+  await waitFor(() => expect(getAdminFaqs).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(questions()).toEqual(["지원 자격이 있나요?", "회비가 있나요?", "연습은 언제 하나요?"]));
+});
+
+test("질문이 없으면 첫 질문을 쓰라고 안내한다", async () => {
+  getAdminFaqs.mockResolvedValue([]);
+  render(<FaqManager />);
+  expect(await screen.findByText("작성된 질문이 없습니다. 새 질문 쓰기로 첫 질문을 올려 주세요.")).toBeInTheDocument();
+});
+
+test("작성 화면에서 돌아오면 결과를 한 번 알리고 주소에서 지운다", async () => {
+  nav.search = "done=published";
+  render(<FaqManager />);
+  expect(await screen.findByText("질문을 게시했습니다.")).toBeInTheDocument();
+  await waitFor(() => expect(nav.replaced).toContain("/admin/faqs"));
+});
+
+test("목록을 받지 못하면 알리고 다시 시도한다", async () => {
+  getAdminFaqs.mockRejectedValueOnce(new Error("실패")).mockResolvedValueOnce(three);
+  render(<FaqManager />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("질문 목록을 불러오지 못했습니다.");
+  fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+  expect(await screen.findByRole("link", { name: "회비가 있나요?" })).toBeInTheDocument();
+});

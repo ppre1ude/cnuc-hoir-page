@@ -1,0 +1,24 @@
+/* 자주 묻는 질문: 질문을 누르면 답이 펼쳐지는 목록입니다. 값은 모두 tokens.css에서 가져옵니다. */
+.list { border-top: 2px solid var(--color-ink); }
+.item { border-bottom: 1px solid var(--color-line); }
+/* 질문 줄 전체를 누를 수 있고, 오른쪽 꺾쇠가 펼침 상태를 알립니다. */
+.item summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--control-large); padding: var(--space-4) 0; font-size: var(--text-body); font-weight: var(--weight-label); line-height: 1.5; list-style: none; cursor: pointer; }
+.item summary::-webkit-details-marker { display: none; }
+.item summary::after { content: ""; flex: none; width: var(--space-2); height: var(--space-2); margin-right: var(--space-1); border-right: 2px solid var(--color-primary); border-bottom: 2px solid var(--color-primary); transform: translateY(-25%) rotate(45deg); transition: transform var(--motion-fast); }
+.item[open] summary::after { transform: translateY(25%) rotate(-135deg); }
+.item summary:hover { color: var(--color-primary); }
+.answer { margin: 0; padding-bottom: var(--space-5); font-size: var(--text-body); line-height: 1.7; white-space: pre-line; }
+
+/* FAQ 관리 목록: 질문 링크, 상태 배지, 순서 버튼을 한 줄에 둡니다. */
+.manageRow { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-3); }
+.manageQuestion { flex: 1; min-width: 0; color: var(--color-ink); font-weight: var(--weight-label); text-decoration: none; overflow-wrap: anywhere; }
+.manageQuestion:hover { color: var(--color-primary); text-decoration: underline; }
+.order { display: inline-flex; flex: none; gap: var(--space-1); }
+/* 작성 폼의 버튼 줄. 삭제는 오른쪽 끝으로 떼어 놓습니다. */
+.formActions { composes: actions from "../../components/ui/ui.module.css"; margin-top: var(--space-3); }
+.remove { margin-left: auto; }
+@media (max-width: 760px) {
+  .manageRow { flex-wrap: wrap; }
+  .manageQuestion { flex-basis: 100%; }
+  .order { margin-left: auto; }
+}

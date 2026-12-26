@@ -1,0 +1,20 @@
+/* 공개 메인 밖의 공개 페이지(무대, 자주 묻는 질문, 지원)가 함께 쓰는 틀입니다. 값은 모두 tokens.css에서 가져옵니다. */
+.page {
+  /* 페이퍼로지는 정적 굵기라 공개 페이지에서는 굵기 토큰을 그에 맞춥니다(SandLanding.module.css와 같음). */
+  --weight-medium: var(--weight-public-medium);
+  --weight-label: var(--weight-public-label);
+  --weight-heading: var(--weight-public-heading);
+  min-height: 100dvh;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-paperlogy), "Pretendard Variable", "Malgun Gothic", sans-serif;
+  word-break: keep-all;
+}
+
+.header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); height: var(--space-16); padding-inline: var(--page-gutter); border-bottom: 1px solid var(--color-line); }
+.header > a { display: flex; }
+.logo { --logo-width: min(36vw, 190px); }
+
+.main { max-width: var(--layout-public); margin: 0 auto; padding: var(--page-top) var(--page-gutter) var(--page-bottom); }
+/* 글을 읽는 페이지는 본문 폭을 좁힙니다. */
+.reading { composes: main; max-width: calc(var(--layout-reading) + 2 * var(--page-gutter)); }
