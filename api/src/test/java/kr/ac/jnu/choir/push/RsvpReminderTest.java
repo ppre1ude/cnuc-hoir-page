@@ -1,6 +1,7 @@
 package kr.ac.jnu.choir.push;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
@@ -16,6 +17,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import kr.ac.jnu.choir.event.EventKind;
 import kr.ac.jnu.choir.event.EventRsvpService;
@@ -28,7 +30,12 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.core.task.SyncTaskExecutor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -53,6 +60,11 @@ class RsvpReminderTest {
         registry.add("choir.push.subject", () -> PushTestKeys.SUBJECT);
     }
 
+    // 일정을 취소하면 나가는 알림도 같은 스레드에서 끝내, 응답 요청 알림만 셀 수 있게 합니다.
+    @TestConfiguration static class SameThread {
+        @Bean Executor taskExecutor() { return new SyncTaskExecutor(); }
+    }
+
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     static final LocalDate TODAY = LocalDate.of(2026, 12, 19);
 
@@ -64,6 +76,8 @@ class RsvpReminderTest {
     @Autowired ObjectMapper mapper;
     @MockitoBean WebPushGateway gateway;
     @MockitoBean Clock clock;
+    // 예약 실행은 진짜 시계로 돌아서, 저녁에 테스트하면 끼어들 수 있습니다. 가짜로 바꿔 직접 부를 때만 돌게 합니다.
+    @MockitoBean TaskScheduler scheduler;
     Member operator;
 
     @BeforeEach void setup() throws Exception {
@@ -139,6 +153,22 @@ class RsvpReminderTest {
         device(member("ACTIVE", "TENOR"));
         rehearsal(at(TODAY.plusDays(1), 14));
         reminder.remind();
+        reminder.remind();
+        verifySent(1);
+    }
+
+    // 받을 사람을 고르다 DB 오류가 나도 그 저녁의 다음 차례에 보내야 합니다.
+    @Test void databaseFailureLeavesTheEventForTheNextRun() throws Exception {
+        device(member("ACTIVE", "TENOR"));
+        rehearsal(at(TODAY.plusDays(1), 14));
+        jdbc.execute("ALTER TABLE event_rsvp RENAME TO event_rsvp_gone");
+        try {
+            assertThatThrownBy(reminder::remind).isInstanceOf(DataAccessException.class);
+        } finally {
+            jdbc.execute("ALTER TABLE event_rsvp_gone RENAME TO event_rsvp");
+        }
+        verifySent(0);
+
         reminder.remind();
         verifySent(1);
     }
