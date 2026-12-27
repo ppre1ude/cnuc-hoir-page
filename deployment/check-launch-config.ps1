@@ -18,6 +18,14 @@ if ($env:GOOGLE_CLIENT_ID -and $env:NEXT_PUBLIC_GOOGLE_CLIENT_ID -and
     $problems.Add('API와 웹의 구글 클라이언트 ID가 다릅니다.')
 }
 
+# e2e 묶음의 구글 로그인 대역은 운영에 두지 않습니다. 대역은 e2e 프로필과 가짜 클라이언트 ID, 서명 키가 모두 있어야 켜집니다.
+if ($env:SPRING_PROFILES_ACTIVE -match '(^|,)\s*e2e\s*(,|$)' -or $env:CHOIR_E2E_GOOGLE_SIGNING_KEY) {
+    $problems.Add('e2e 테스트 전용 설정(SPRING_PROFILES_ACTIVE의 e2e, CHOIR_E2E_GOOGLE_SIGNING_KEY)이 있습니다. 운영 환경에서는 지워야 합니다.')
+}
+if ($env:GOOGLE_CLIENT_ID -and $env:GOOGLE_CLIENT_ID -notmatch '\.apps\.googleusercontent\.com$') {
+    $problems.Add('GOOGLE_CLIENT_ID가 구글 웹 클라이언트 ID가 아닙니다.')
+}
+
 if ($env:DB_URL -and $env:DB_URL -notmatch '^jdbc:postgresql://[^/]+/[^?]+') {
     $problems.Add('DB_URL은 PostgreSQL JDBC 주소여야 합니다.')
 }

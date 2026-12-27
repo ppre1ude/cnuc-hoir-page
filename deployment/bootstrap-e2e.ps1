@@ -24,7 +24,9 @@ if ($LASTEXITCODE -ne 0 -or -not $container.State.Running -or
 $env:CHOIR_BOOTSTRAP_DB_PASSWORD = $env:E2E_DB_PASSWORD
 Push-Location (Join-Path $repositoryRoot 'api')
 try {
-  $result = & .\gradlew.bat bootstrapAdminInvite "--args=jdbc:postgresql://127.0.0.1:$($env:E2E_DB_PORT)/choir choir $Email TestAdmin ACTIVE" --quiet
+  # 쉬는 데몬이 없으면 Gradle이 새 데몬을 띄우는데, 그 데몬이 출력 파이프를 물려받아 호출한 쪽(setup.ts)이 제한 시간까지 끝나지 않습니다.
+  # 그래서 이 한 번만 쓰고 끝나는 프로세스로 돌립니다.
+  $result = & .\gradlew.bat bootstrapAdminInvite "--args=jdbc:postgresql://127.0.0.1:$($env:E2E_DB_PORT)/choir choir $Email TestAdmin ACTIVE" --quiet --no-daemon
   if ($LASTEXITCODE -ne 0) { throw '최초 운영진 초대에 실패했습니다.' }
   $line = @($result | Where-Object { $_ -match '[A-Za-z0-9_-]{43}' }) | Select-Object -Last 1
   $tokenMatch = [regex]::Match([string]$line, '[A-Za-z0-9_-]{43}')

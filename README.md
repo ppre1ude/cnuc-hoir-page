@@ -152,6 +152,16 @@ npm run dev
 
 API까지 띄우려면 PostgreSQL이 필요합니다. `compose.yaml`로 DB를 올린 뒤 `.env.example`의 변수를 채워 `api`에서 `gradlew.bat bootRun`을 실행합니다. 실제 비밀값은 저장소에 넣지 않습니다. 프록시를 포함한 전체 구성은 [deployment/README.md](deployment/README.md)를 따릅니다.
 
+## 테스트
+
+| 대상 | 명령 |
+| --- | --- |
+| 서버 | `api`에서 `gradlew.bat test` |
+| 화면 단위 | `web`에서 `npm test -- --run` |
+| 브라우저로 전체 흐름 (e2e 묶음) | 저장소 루트에서 `npm --prefix web run test:e2e` |
+
+서버 테스트와 e2e 묶음은 Docker가 켜져 있어야 합니다. e2e 묶음은 PostgreSQL, API, 웹, 프록시를 따로 띄워 가입, 공지, 출석 흐름을 실제 브라우저로 따라간 뒤 지웁니다. 구글 로그인은 테스트 대역으로 바꿔 구글 계정 없이 돕니다. 자세한 내용은 [운영 절차](docs/operations.md)의 'e2e 묶음'에 있습니다.
+
 ## 문서
 
 - 용어와 규칙: [CONTEXT.md](CONTEXT.md)
