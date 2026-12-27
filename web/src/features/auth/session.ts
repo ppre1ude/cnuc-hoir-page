@@ -1,4 +1,4 @@
-import { apiRequest } from "../../lib/api";
+import { ApiRequestError, apiRequest } from "../../lib/api";
 import type { ScheduleKind } from "../event/events";
 
 export type Part = "SOPRANO" | "ALTO" | "TENOR" | "BASS" | "PIANO";
@@ -82,9 +82,13 @@ export function loginWithGoogle(credential: string): Promise<MemberSession> {
   });
 }
 
+// 서버가 이미 세션을 끝냈으면(401) 로그아웃된 것으로 봅니다. 운영진이 가입을 승인하거나 포털 이용을 중단하면
+// 서버가 그 사람의 세션을 끝내는데, 그때도 로그인 화면으로 갈 수 있어야 합니다. 그 밖의 실패는 그대로 알립니다.
 export function logout(): Promise<void> {
   forgetSession();
-  return apiRequest<void>("/auth/logout", { method: "POST" });
+  return apiRequest<void>("/auth/logout", { method: "POST" }).catch((error: unknown) => {
+    if (!(error instanceof ApiRequestError && error.status === 401)) throw error;
+  });
 }
 
 export function getSession(): Promise<MemberSession> {

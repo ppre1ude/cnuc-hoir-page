@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ApiRequestError } from "../../../lib/api";
+import { ApiRequestError, forgetCsrfToken } from "../../../lib/api";
 import ApplicationStatusPage from "./page";
 
 const mocks = vi.hoisted(() => {
@@ -14,7 +14,15 @@ vi.mock("next/navigation", () => ({ useRouter: () => mocks.router }));
 vi.mock("../../../features/auth/session", () => ({ logout: mocks.logout, getSession: mocks.getSession, saveApplication: mocks.saveApplication }));
 
 beforeEach(() => { mocks.logout.mockReset(); mocks.replace.mockReset(); mocks.getSession.mockReset(); mocks.saveApplication.mockReset(); });
-afterEach(() => { cleanup(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); forgetCsrfToken(); });
+
+// 로그아웃 처리는 진짜 코드를 쓰고, 서버가 로그아웃 요청에 주는 답만 바꿉니다.
+async function answerLogout(answer: () => Promise<unknown>) {
+  const actual = await vi.importActual<typeof import("../../../features/auth/session")>("../../../features/auth/session");
+  mocks.logout.mockImplementation(actual.logout);
+  vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string) =>
+    url.endsWith("/auth/csrf") ? Promise.resolve({ ok: true, json: async () => ({ token: "csrf" }) }) : answer()));
+}
 
 test("승인 대기 상태를 표시하고 세션을 유지합니다", async () => {
   mocks.getSession.mockResolvedValue({ id: 1, name: "신청자", status: "APPROVAL_PENDING" });
@@ -47,6 +55,28 @@ test("승인 대기 중 다시 로그인해 확인을 누르면 로그아웃하�
   await userEvent.click(screen.getByRole("button", { name: "다시 로그인해 확인" }));
   expect(mocks.logout).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/login"));
+});
+
+test("세션이 이미 끝났어도 다시 로그인해 확인을 누르면 로그인 화면으로 갑니다", async () => {
+  mocks.getSession.mockResolvedValue({ id: 1, name: "신청자", status: "APPROVAL_PENDING" });
+  // 운영진이 승인하면 서버가 이 세션을 끝내므로 로그아웃 요청은 401을 받습니다.
+  await answerLogout(async () => ({ ok: false, status: 401, json: async () => ({ code: "UNAUTHENTICATED", message: "로그인이 필요합니다." }) }));
+  render(<ApplicationStatusPage />);
+  await userEvent.click(await screen.findByRole("button", { name: "다시 로그인해 확인" }));
+  await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/login"));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test.each([
+  ["서버 오류", async () => ({ ok: false, status: 500, json: async () => ({ code: "REQUEST_FAILED", message: "오류" }) })],
+  ["연결 끊김", async () => { throw new TypeError("Failed to fetch"); }],
+])("로그아웃이 %s 때문에 실패하면 화면에 남아 오류를 보여 줍니다", async (_reason, answer) => {
+  mocks.getSession.mockResolvedValue({ id: 1, name: "신청자", status: "APPROVAL_PENDING" });
+  await answerLogout(answer);
+  render(<ApplicationStatusPage />);
+  await userEvent.click(await screen.findByRole("button", { name: "다시 로그인해 확인" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("로그아웃하지 못했습니다.");
+  expect(mocks.replace).not.toHaveBeenCalled();
 });
 
 test("승인 대기 화면은 Gmail이 아닌 구글 계정이 운영진 승인을 기다린다고 알려 줍니다", async () => {
