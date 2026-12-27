@@ -7,7 +7,7 @@ type MemberLink = { label: string; href: string; note?: string };
 export function memberLinkGroups(): { title: string; links: MemberLink[] }[] {
   const practice: MemberLink[] = [
     { label: "연습 일정 시트", href: process.env.NEXT_PUBLIC_PRACTICE_SHEET_URL ?? "",
-      note: "연습 일정은 이 시트가 기준입니다. 참석 일정이 바뀌면 시트에 적어 주세요." },
+      note: "연습 일정은 이 시트가 기준입니다. 참석 여부는 홈 달력에서 일정을 눌러 알려 주세요." },
     { label: "악보와 자료 드라이브", href: process.env.NEXT_PUBLIC_MATERIALS_DRIVE_URL ?? "" },
   ].filter((link) => link.href);
   // 공개 갤러리에는 줄인 사진만 걸고, 원본은 단원만 이 링크로 받습니다.

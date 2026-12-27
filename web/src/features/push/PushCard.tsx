@@ -7,7 +7,7 @@ import { currentPushState, disablePush, enablePush, getPushConfig, syncPush, typ
 import styles from "./PushCard.module.css";
 
 const MESSAGE: Record<PushState, string> = {
-  off: "새 공지와 바뀐 일정을 이 기기로 알려 드립니다.",
+  off: "새 공지와 바뀐 일정, 참석 응답 요청을 이 기기로 알려 드립니다.",
   on: "이 기기에서 알림을 받고 있습니다.",
   "needs-install": "아이폰은 홈 화면에 추가해야 알림을 받을 수 있습니다.",
   blocked: "이 브라우저에서 알림이 꺼져 있습니다. 브라우저 설정에서 이 사이트의 알림을 허용해 주세요.",

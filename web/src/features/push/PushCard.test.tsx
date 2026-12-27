@@ -16,7 +16,7 @@ vi.mock("../auth/inAppBrowser", async (original) => ({
   ...(await original<typeof import("../auth/inAppBrowser")>()), openExternally: (url: string) => openExternally(url),
 }));
 
-const OFF = "새 공지와 바뀐 일정을 이 기기로 알려 드립니다.";
+const OFF = "새 공지와 바뀐 일정, 참석 응답 요청을 이 기기로 알려 드립니다.";
 const ON = "이 기기에서 알림을 받고 있습니다.";
 const ERROR = "알림을 켜지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
 
