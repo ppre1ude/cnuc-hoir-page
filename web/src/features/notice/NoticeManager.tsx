@@ -10,7 +10,8 @@ import { getAdminNotices, type NoticePage } from "./notices";
 import styles from "./NoticeManager.module.css";
 
 // 작성 화면이 저장을 마치고 돌아올 때 ?done=으로 알리는 결과입니다.
-const doneMessages: Record<string, string> = { published: "공지를 게시했습니다.", draft: "초안으로 저장했습니다." };
+// 주소에 적힌 값으로 찾으므로 Map을 씁니다. 객체로 찾으면 __proto__ 같은 값에 안내문이 아닌 것이 나와 화면이 깨집니다.
+const doneMessages = new Map([["published", "공지를 게시했습니다."], ["draft", "초안으로 저장했습니다."]]);
 const date = (value: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" }).format(new Date(value));
 
 // 공지 관리의 목록 화면입니다. 행을 누르면 수정 화면으로, 제목 옆 버튼으로 새 공지 작성으로 갑니다.
@@ -22,7 +23,7 @@ export function NoticeManager() {
   const [data, setData] = useState<NoticePage | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const [done] = useState(() => doneMessages[params.get("done") ?? ""] ?? "");
+  const [done] = useState(() => doneMessages.get(params.get("done") ?? "") ?? "");
 
   // 결과 안내는 한 번만 보이면 되므로 주소에서 done을 지웁니다. 쪽은 그대로 둡니다.
   const doneParam = params.get("done");
