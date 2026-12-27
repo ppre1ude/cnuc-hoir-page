@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import kr.ac.jnu.choir.member.Member;
 import kr.ac.jnu.choir.member.MemberRepository;
@@ -152,6 +153,19 @@ class FaqTest {
         }
         String list = publicList();
         assertThat(list.indexOf("첫 질문")).isLessThan(list.indexOf("둘째 질문"));
+    }
+
+    // 질문을 만드는 데 개수 한도가 없으니 순서 바꾸기에도 한도를 두지 않습니다. 어떤 개수를 넘긴 뒤로 순서를 영영 못 바꾸면 안 됩니다.
+    @Test void reordersHoweverManyQuestionsThereAre() throws Exception {
+        Object author = staff.getAttribute("memberId");
+        for (int index = 1; index <= 501; index++) {
+            jdbc.update("INSERT INTO faq (question,answer,published,sort_order,updated_by_member_id,created_at,updated_at) "
+                    + "VALUES (?,?,FALSE,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))", "질문 " + index, "답", index, author);
+        }
+        List<Long> reversed = jdbc.queryForList("SELECT id FROM faq ORDER BY sort_order DESC", Long.class);
+
+        assertThat(send(put("/api/v1/admin/faqs/order"), staff, "{\"ids\":" + reversed + "}").getStatus()).isEqualTo(204);
+        assertThat(jdbc.queryForList("SELECT id FROM faq ORDER BY sort_order", Long.class)).isEqualTo(reversed);
     }
 
     @Test void rejectsBlankOrTooLongInput() throws Exception {

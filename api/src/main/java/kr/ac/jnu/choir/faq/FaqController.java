@@ -79,5 +79,7 @@ public class FaqController {
 
     public record FaqInput(@NotBlank @Size(max = 200) String question, @NotBlank @Size(max = 5000) String answer,
             @NotNull Boolean published) {}
-    public record OrderInput(@NotEmpty @Size(max = 500) List<@NotNull Long> ids) {}
+    // 질문을 만드는 데 개수 한도가 없으니 여기에도 한도를 두지 않습니다. 한도가 있으면 그 수를 넘긴 뒤로 순서를 영영 바꾸지 못합니다.
+    // 보낸 번호는 지금 있는 질문과 정확히 같을 때만 받으므로 길이는 FaqService.reorder에서 걸립니다.
+    public record OrderInput(@NotEmpty List<@NotNull Long> ids) {}
 }

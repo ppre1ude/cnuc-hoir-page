@@ -10,9 +10,10 @@ import { getAdminFaqs, reorderFaqs, type AdminFaq } from "./faqs";
 import styles from "./Faq.module.css";
 
 // 작성 화면이 저장을 마치고 돌아올 때 ?done=으로 알리는 결과입니다.
-const doneMessages: Record<string, string> = {
-  published: "질문을 게시했습니다.", draft: "초안으로 저장했습니다.", saved: "저장했습니다.", deleted: "질문을 삭제했습니다.",
-};
+// 주소에 적힌 값으로 찾으므로 Map을 씁니다. 객체로 찾으면 __proto__ 같은 값에 안내문이 아닌 것이 나와 화면이 깨집니다.
+const doneMessages = new Map([
+  ["published", "질문을 게시했습니다."], ["draft", "초안으로 저장했습니다."], ["saved", "저장했습니다."], ["deleted", "질문을 삭제했습니다."],
+]);
 
 // FAQ 관리의 목록 화면입니다. 질문을 누르면 수정 화면으로 가고, 위로와 아래로 버튼으로 공개 페이지의 순서를 바꿉니다.
 export function FaqManager() {
@@ -24,7 +25,7 @@ export function FaqManager() {
   const [orderError, setOrderError] = useState("");
   const [retry, setRetry] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [done] = useState(() => doneMessages[params.get("done") ?? ""] ?? "");
+  const [done] = useState(() => doneMessages.get(params.get("done") ?? "") ?? "");
 
   // 결과 안내는 한 번만 보이면 되므로 주소에서 done을 지웁니다.
   const doneParam = params.get("done");
@@ -40,6 +41,7 @@ export function FaqManager() {
   }, [retry]);
 
   // 바꾼 순서를 먼저 보여 주고 저장합니다. 저장하지 못하면(그사이 다른 운영진이 더하거나 지운 경우 등) 서버의 순서를 다시 받습니다.
+  // 다시 받기 전에 목록을 비웁니다. 다시 받지도 못했을 때 저장되지 않은 순서가 저장된 것처럼 남으면 안 됩니다.
   async function move(index: number, offset: -1 | 1) {
     if (!items || saving) return;
     const next = [...items];
@@ -50,7 +52,8 @@ export function FaqManager() {
     try {
       await reorderFaqs(next.map((item) => item.id));
     } catch {
-      setOrderError("순서를 바꾸지 못했습니다. 목록을 다시 불러왔습니다.");
+      setOrderError("순서를 바꾸지 못했습니다. 목록을 다시 불러옵니다.");
+      setItems(null);
       setRetry((count) => count + 1);
     } finally {
       setSaving(false);

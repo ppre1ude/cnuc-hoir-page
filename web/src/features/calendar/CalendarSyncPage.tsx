@@ -17,7 +17,8 @@ export function CalendarSyncPage() {
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
+  // 복사한 주소를 들고 있습니다. 새 주소를 받는 사이에 옛 주소를 복사했으면, 새 주소가 보일 때 복사했다는 안내가 남지 않습니다.
+  const [copied, setCopied] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -30,7 +31,6 @@ export function CalendarSyncPage() {
     if (busy || (replace && !window.confirm(replacePrompt))) return;
     setBusy(true);
     setError("");
-    setCopied(false);
     try {
       setToken((await issueCalendarFeed()).token);
     } catch {
@@ -46,9 +46,9 @@ export function CalendarSyncPage() {
     setError("");
     try {
       await navigator.clipboard.writeText(address);
-      setCopied(true);
+      setCopied(address);
     } catch {
-      setCopied(false);
+      setCopied("");
       setError("주소를 복사하지 못했습니다. 주소 칸을 눌러 직접 복사해 주세요.");
     }
   }
@@ -72,7 +72,7 @@ export function CalendarSyncPage() {
           </Field>
           <Button onClick={copy}>주소 복사</Button>
         </div>
-        {copied && <Feedback>주소를 복사했습니다.</Feedback>}
+        {copied === address && <Feedback>주소를 복사했습니다.</Feedback>}
         <ol className={styles.steps}>
           <li>컴퓨터에서 구글 캘린더를 엽니다.</li>
           <li>왼쪽 &quot;다른 캘린더&quot; 옆의 + 를 누르고 &quot;URL로 추가&quot;를 고릅니다.</li>

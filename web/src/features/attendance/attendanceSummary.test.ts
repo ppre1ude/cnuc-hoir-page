@@ -7,6 +7,12 @@ test("출석률은 지각을 출석에 넣어 계산하고, 빠진 적이 있으
   expect(attendanceRate({ checkedIn: 3, late: 1, missed: 0 })).toBe(100);
 });
 
+// 29를 50으로 먼저 나누고 100을 곱하면 57.99999999999999가 되어, 내림하면 58이 아니라 57이 됩니다.
+test("딱 떨어지는 출석률이 소수 계산 오차로 하나 낮게 나오지 않는다", () => {
+  expect(attendanceRate({ checkedIn: 29, late: 0, missed: 21 })).toBe(58);
+  expect(attendanceRate({ checkedIn: 28, late: 1, missed: 21 })).toBe(58);
+});
+
 test("센 연습이 없으면 출석률이 없다", () => {
   expect(attendanceRate({ checkedIn: 0, late: 0, missed: 0 })).toBeNull();
 });

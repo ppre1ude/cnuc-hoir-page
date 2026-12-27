@@ -52,6 +52,29 @@ test("순서를 저장하지 못하면 알리고 서버의 순서로 되돌린�
   await waitFor(() => expect(questions()).toEqual(["지원 자격이 있나요?", "회비가 있나요?", "연습은 언제 하나요?"]));
 });
 
+// 되돌릴 순서를 받지 못했는데 눌러서 바꾼 순서를 그대로 두면, 저장되지 않은 순서를 저장된 것으로 알게 됩니다.
+test("순서도 저장하지 못하고 목록도 다시 받지 못하면, 바꾼 순서를 남기지 않고 다시 시도를 보여 준다", async () => {
+  reorderFaqs.mockRejectedValue(new Error("충돌"));
+  getAdminFaqs.mockResolvedValueOnce(three).mockRejectedValueOnce(new Error("실패")).mockResolvedValueOnce(three);
+  render(<FaqManager />);
+  fireEvent.click(await screen.findByRole("button", { name: "지원 자격이 있나요? 아래로" }));
+  expect(await screen.findByText(/질문 목록을 불러오지 못했습니다/)).toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "질문 목록" })).not.toBeInTheDocument();
+  // 다시 받지 못했는데 다시 불러왔다고 말하지 않습니다.
+  expect(screen.queryByText(/다시 불러왔습니다/)).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+  await waitFor(() => expect(questions()).toEqual(["지원 자격이 있나요?", "회비가 있나요?", "연습은 언제 하나요?"]));
+});
+
+// done 값으로 __proto__가 오면 안내문 대신 객체가 나와, 그대로 그리다가 화면이 깨집니다.
+test("모르는 done 값은 무시하고 목록을 그대로 보여 준다", async () => {
+  nav.search = "done=__proto__";
+  render(<FaqManager />);
+  expect(await screen.findByRole("link", { name: "회비가 있나요?" })).toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
 test("질문이 없으면 첫 질문을 쓰라고 안내한다", async () => {
   getAdminFaqs.mockResolvedValue([]);
   render(<FaqManager />);

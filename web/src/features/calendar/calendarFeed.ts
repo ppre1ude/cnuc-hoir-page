@@ -2,7 +2,8 @@ import { apiRequest } from "../../lib/api";
 
 export type CalendarFeed = { token: string | null };
 
-export function getCalendarFeed(): Promise<CalendarFeed> { return apiRequest("/calendar-feed"); }
+// 기억해 둔 응답을 쓰지 않고 매번 새로 받습니다. 다른 기기에서 새 주소를 받으면 이 기기가 기억하던 주소는 끊긴 주소입니다.
+export function getCalendarFeed(): Promise<CalendarFeed> { return apiRequest("/calendar-feed", { cache: "no-store" }); }
 // 처음이면 만들고, 이미 있으면 바꿉니다. 바꾸면 옛 주소는 바로 끊깁니다.
 export function issueCalendarFeed(): Promise<{ token: string }> { return apiRequest("/calendar-feed", { method: "POST" }); }
 

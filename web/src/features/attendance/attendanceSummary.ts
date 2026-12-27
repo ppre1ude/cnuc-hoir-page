@@ -15,9 +15,10 @@ export type SummarySort = "name" | "missed" | "late" | "rate";
 const FIRST_MONTH = "2024-12";
 
 // 지각은 온 것으로 칩니다. 한 번이라도 빠졌으면 100이 되지 않게 내림합니다. 센 연습이 없으면 null입니다.
+// 100을 먼저 곱합니다. 먼저 나누면 29/50 같은 값이 57.99999999999999가 되어 58이 57로 내려갑니다.
 export function attendanceRate({ checkedIn, late, missed }: AttendanceCounts): number | null {
   const total = checkedIn + late + missed;
-  return total === 0 ? null : Math.floor(((checkedIn + late) / total) * 100);
+  return total === 0 ? null : Math.floor(((checkedIn + late) * 100) / total);
 }
 
 // 처음 채워 두는 기간입니다. 3월~8월, 9월~다음 해 2월로 나눕니다.
