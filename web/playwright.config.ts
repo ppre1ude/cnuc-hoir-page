@@ -46,7 +46,8 @@ export default defineConfig({
   },
   globalSetup: "./e2e/setup.ts",
   webServer: {
-    command: "docker compose -f compose.portal.yaml -f deployment/compose.e2e.yaml up --build",
+    // 이미지는 실행기(e2e/run.mjs)가 먼저 빌드해 둡니다. 여기서 또 빌드하면 레지스트리 확인이 한 번 더 끊길 수 있습니다.
+    command: "docker compose -f compose.portal.yaml -f deployment/compose.e2e.yaml up",
     cwd: projectRoot,
     url: `${portalBase}/api/v1/auth/csrf`,
     timeout: 600_000,

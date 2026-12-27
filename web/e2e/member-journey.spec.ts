@@ -59,11 +59,15 @@ test("운영진 초대부터 출석 정정 반영까지 실제 서비스 흐름"
     await expect(page).toHaveURL(/\/dashboard$/);
     await page.goto("/notices");
     await page.getByRole("button", { name: "연습 참여 조사" }).click();
+    // 선택은 서버 응답 전에 먼저 그려지고 저장 중에는 선택지를 바꿀 수 없어, 저장됐다는 안내를 기다린 뒤 넘어갑니다.
+    const pollSaved = page.getByRole("status").filter({ hasText: "투표가 저장되었습니다." });
     await page.getByRole("radio", { name: /^참석/ }).check();
     await page.getByRole("button", { name: "투표하기" }).click();
+    await expect(pollSaved).toHaveCount(1);
     await expect(page.getByText("내 선택: 참석")).toBeVisible();
     await page.getByRole("radio", { name: /^불참/ }).check();
     await page.getByRole("button", { name: "선택 변경" }).click();
+    await expect(pollSaved).toHaveCount(1);
     await expect(page.getByText("내 선택: 불참")).toBeVisible();
     await adminPage.goto("/admin/notices");
     await adminPage.getByRole("link", { name: /연습 참여 조사/ }).click();

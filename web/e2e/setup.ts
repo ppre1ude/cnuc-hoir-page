@@ -30,8 +30,8 @@ export default async function setup(): Promise<void> {
     const cookies = await context.cookies();
     expect(cookies.some((cookie) => cookie.name === "SESSION" && cookie.secure && cookie.httpOnly)).toBe(true);
 
-    // 출석 창은 시작 30분 전부터 열 수 있고 시작 15분 뒤부터는 지각이라, 곧 시작하는 일정을 둡니다.
-    const start = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 10 * 60_000);
+    // 출석 창은 시작 30분 전부터 열 수 있고 참석 응답은 시작 전까지만 받으므로, 20분 뒤에 시작하는 일정을 둡니다.
+    const start = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 20 * 60_000);
     const dateParts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", year: "numeric",
       month: "2-digit", day: "2-digit" }).formatToParts(start);
     const part = (type: string) => dateParts.find((value) => value.type === type)?.value ?? "";

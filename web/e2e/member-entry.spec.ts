@@ -34,6 +34,8 @@ test("사전 등록한 단원은 첫 로그인에 바로 들어와 참석 응답
   await expect(page.getByRole("heading", { name: process.env.E2E_EVENT_TITLE!, exact: true })).toBeVisible();
   const rsvp = page.getByRole("group", { name: "참석 응답" });
   await rsvp.getByRole("button", { name: "참석", exact: true }).click();
+  // 누르면 서버 응답 전에 먼저 눌린 모습이 되므로, 저장됐다는 안내까지 기다립니다.
+  await expect(page.getByRole("status").filter({ hasText: "참석 응답이 저장되었습니다." })).toHaveCount(1);
   await expect(rsvp.getByRole("button", { name: "참석", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/resources");
   await expect(page.getByRole("heading", { name: "자료실", exact: true })).toBeVisible();
