@@ -131,8 +131,10 @@ public class RecruitApplicationService {
         jdbc.update("UPDATE recruitment SET results_published_at = ? WHERE id = ?", Timestamp.from(clock.instant()), recruitmentId);
     }
 
+    // 발표와 같은 모집 행을 잠급니다. 지원서를 쓰는 길은 모두 이 행을 먼저 잡으므로, 발표가 목록을 견준 뒤에 목록이 달라지지 않습니다.
     @Transactional
     public void delete(long recruitmentId, long applicationId) {
+        recruitments.locked(recruitmentId);
         if (jdbc.update("DELETE FROM recruit_application WHERE id = ? AND recruitment_id = ?", applicationId, recruitmentId) == 0) {
             throw notFound();
         }

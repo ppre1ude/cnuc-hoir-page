@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -621,12 +622,10 @@ class RecruitmentFlowTest {
         assertThat(read("/api/v1/recruit/me", second).get("application").get("status").asText()).isEqualTo("REJECTED");
     }
 
-    // 발표가 모집 줄을 잡고 있는 동안에는 상태 바꾸기가 기다립니다. 기다리지 않으면 발표가 상태를 견준 직후에 바뀐 것이 함께 나갑니다.
-    @Test void statusChangesWaitWhileResultsAreBeingPublished() throws Exception {
-        long id = open("지원 동기");
-        apply(applicant("한별"), "동기");
+    // 발표는 모집 줄을 잡은 채 지원서를 견주고 내보냅니다. 그 줄을 잡고 있는 동안 write가 기다리는지 보고,
+    // 그동안 지원서 목록이 그대로인지 확인한 뒤, 잠금이 풀리고 나서 끝난 write의 응답을 돌려줍니다.
+    private MockHttpServletResponse heldBackWhilePublishing(long id, Callable<MockHttpServletResponse> write) throws Exception {
         String applications = "/api/v1/admin/recruitments/" + id + "/applications";
-        long applicationId = read(applications, staff).get(0).get("id").asLong();
         ExecutorService pool = Executors.newSingleThreadExecutor();
         try (Connection publishing = DriverManager.getConnection(database.getJdbcUrl(), database.getUsername(), database.getPassword())) {
             publishing.setAutoCommit(false);
@@ -634,16 +633,40 @@ class RecruitmentFlowTest {
                 lock.setLong(1, id);
                 lock.executeQuery();
             }
-            Future<MockHttpServletResponse> decided = pool.submit(() ->
-                    send(put(applications + "/" + applicationId + "/status"), staff, "{\"status\":\"REJECTED\"}"));
-            assertThatThrownBy(() -> decided.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
-            assertThat(read(applications, staff).get(0).get("status").asText()).isEqualTo("SUBMITTED");
+            String before = read(applications, staff).toString();
+            Future<MockHttpServletResponse> written = pool.submit(write);
+            assertThatThrownBy(() -> written.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+            assertThat(read(applications, staff).toString()).isEqualTo(before);
 
             publishing.commit();
-            assertThat(decided.get(20, TimeUnit.SECONDS).getStatus()).isEqualTo(204);
-            assertThat(read(applications, staff).get(0).get("status").asText()).isEqualTo("REJECTED");
+            return written.get(20, TimeUnit.SECONDS);
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    // 발표가 모집 줄을 잡고 있는 동안에는 상태 바꾸기가 기다립니다. 기다리지 않으면 발표가 상태를 견준 직후에 바뀐 것이 함께 나갑니다.
+    @Test void statusChangesWaitWhileResultsAreBeingPublished() throws Exception {
+        long id = open("지원 동기");
+        apply(applicant("한별"), "동기");
+        String applications = "/api/v1/admin/recruitments/" + id + "/applications";
+        long applicationId = read(applications, staff).get(0).get("id").asLong();
+
+        MockHttpServletResponse decided = heldBackWhilePublishing(id, () ->
+                send(put(applications + "/" + applicationId + "/status"), staff, "{\"status\":\"REJECTED\"}"));
+        assertThat(decided.getStatus()).isEqualTo(204);
+        assertThat(read(applications, staff).get(0).get("status").asText()).isEqualTo("REJECTED");
+    }
+
+    // 지원서 하나를 지우는 것도 발표를 기다립니다. 기다리지 않으면 발표가 목록을 견준 직후에 지원서가 줄어도 발표가 거절되지 않습니다.
+    @Test void deletingAnApplicationWaitsWhileResultsAreBeingPublished() throws Exception {
+        long id = open("지원 동기");
+        apply(applicant("한별"), "동기");
+        String applications = "/api/v1/admin/recruitments/" + id + "/applications";
+        long applicationId = read(applications, staff).get(0).get("id").asLong();
+
+        MockHttpServletResponse deleted = heldBackWhilePublishing(id, () -> send(delete(applications + "/" + applicationId), staff, null));
+        assertThat(deleted.getStatus()).isEqualTo(204);
+        assertThat(read(applications, staff)).isEmpty();
     }
 }
