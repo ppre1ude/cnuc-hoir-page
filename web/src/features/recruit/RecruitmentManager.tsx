@@ -11,7 +11,8 @@ import { getAdminRecruitments, recruitStateLabel, type AdminRecruitment } from "
 import styles from "./Recruit.module.css";
 
 // 작성 화면이 저장을 마치고 돌아올 때 ?done=으로 알리는 결과입니다.
-const doneMessages: Record<string, string> = { created: "모집을 만들었습니다.", deleted: "모집을 삭제했습니다." };
+// 주소에 적힌 값으로 찾으므로 Map을 씁니다. 객체로 찾으면 __proto__ 같은 값에 안내문이 아닌 것이 나와 화면이 깨집니다.
+const doneMessages = new Map([["created", "모집을 만들었습니다."], ["deleted", "모집을 삭제했습니다."]]);
 
 // 모집 관리의 목록 화면입니다. 모집을 누르면 그 모집의 지원서 화면으로 갑니다.
 export function RecruitmentManager() {
@@ -21,7 +22,7 @@ export function RecruitmentManager() {
   const [items, setItems] = useState<AdminRecruitment[] | null>(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [done] = useState(() => doneMessages[params.get("done") ?? ""] ?? "");
+  const [done] = useState(() => doneMessages.get(params.get("done") ?? "") ?? "");
 
   // 결과 안내는 한 번만 보이면 되므로 주소에서 done을 지웁니다.
   const doneParam = params.get("done");

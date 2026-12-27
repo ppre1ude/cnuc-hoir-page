@@ -10,7 +10,7 @@ import styles from "./Recruit.module.css";
 // 모든 칸을 채우고 개인정보 수집에 동의해야 낼 수 있습니다. 고칠 때도 다시 동의를 받습니다.
 export function ApplicationForm({ recruitment, accountName, application, busy, onSubmit, onCancel }: {
   recruitment: ApplicantRecruitment; accountName: string; application: MyApplication | null; busy: boolean;
-  onSubmit: (input: ApplicationInput) => void; onCancel?: () => void;
+  onSubmit: (recruitmentId: number, input: ApplicationInput) => void; onCancel?: () => void;
 }) {
   const [name, setName] = useState(application?.name ?? accountName);
   const [phone, setPhone] = useState(application?.phone ?? "");
@@ -19,7 +19,8 @@ export function ApplicationForm({ recruitment, accountName, application, busy, o
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    onSubmit({ name: name.trim(), phone: phone.trim(), questions: recruitment.questions, answers: answers.map((answer) => answer.trim()), consent });
+    // 이 폼이 보여 준 모집의 번호와 질문을 함께 보냅니다.
+    onSubmit(recruitment.id, { name: name.trim(), phone: phone.trim(), questions: recruitment.questions, answers: answers.map((answer) => answer.trim()), consent });
   }
 
   const incomplete = !name.trim() || !phone.trim() || answers.some((answer) => !answer.trim()) || !consent;

@@ -45,14 +45,14 @@ export function RecruitApplications({ recruitmentId }: { recruitmentId: number }
     return () => { alive = false; };
   }, [recruitmentId, reload]);
 
-  // action이 false를 돌려주면 스스로 멈춘 것이라 성공 안내를 띄우지 않습니다.
-  async function act(action: () => Promise<void | false>, failure: string, success = "") {
+  async function act(action: () => Promise<void>, failure: string, success = "") {
     if (busy) return;
     setBusy(true);
     setError("");
     setDone("");
     try {
-      if (await action() !== false) setDone(success);
+      await action();
+      setDone(success);
     } catch (caught) {
       setError(caught instanceof ApiRequestError && caught.status === 409 ? caught.message : failure);
     } finally {
@@ -83,19 +83,11 @@ export function RecruitApplications({ recruitmentId }: { recruitmentId: number }
 
   const publish = () => {
     if (!window.confirm(publishPrompt)) return;
-    void act(async () => {
-      // 발표는 서버에 정해져 있는 상태를 모두 공개합니다. 그사이 다른 운영진이 정한 것이 있으면 내가 보지 못한 상태까지
-      // 나가므로, 목록을 다시 받아 화면과 다르면 멈추고 바뀐 목록을 보여 줍니다.
-      const fresh = await getRecruitApplications(recruitmentId);
-      const same = fresh.length === items.length && fresh.every((item) => items.find((other) => other.id === item.id)?.status === item.status);
-      if (!same) {
-        setLoaded((value) => value && { ...value, items: fresh });
-        setError("그사이 지원서나 상태가 바뀌었습니다. 목록을 다시 확인한 뒤 발표해 주세요.");
-        return false;
-      }
-      await publishResults(recruitmentId);
-      setReload((count) => count + 1);
-    }, "결과를 발표하지 못했습니다.", "결과를 발표했습니다.");
+    // 발표는 서버에 정해져 있는 상태를 모두 공개합니다. 그사이 다른 운영진이 정한 것이 있으면 내가 보지 못한 상태까지 나가므로,
+    // 화면에서 본 지원서와 상태를 함께 보냅니다. 서버가 지금 저장된 것과 다르면 발표하지 않고 거절합니다.
+    // 되든 안 되든 목록을 다시 받아, 거절됐을 때 바뀐 목록이 보이게 합니다.
+    void act(() => publishResults(recruitmentId, items.map(({ id, status }) => ({ id, status })))
+      .finally(() => setReload((count) => count + 1)), "결과를 발표하지 못했습니다.", "결과를 발표했습니다.");
   };
   const remove = (item: AdminApplication) => {
     if (!window.confirm(deletePrompt)) return;

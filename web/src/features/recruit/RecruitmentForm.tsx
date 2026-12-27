@@ -90,6 +90,8 @@ export function RecruitmentForm({ recruitment }: { recruitment?: AdminRecruitmen
       actions={recruitment && <StatusBadge tone={recruitment.published ? "neutral" : "attention"}>{recruitment.published ? "게시" : "초안"}</StatusBadge>} />
     {/* 한 줄 칸에서 Enter를 치면 브라우저가 첫 저장 버튼을 누른 것으로 봅니다. 질문을 적다가 쓰다 만 모집이 저장되지 않게 막습니다. */}
     <Panel><Form onSubmit={save} noValidate onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault(); }}>
+      {/* 저장을 기다리는 동안에는 칸을 잠급니다. 그사이 고친 내용은 저장되지 않은 채 화면이 넘어가면서 사라집니다. */}
+      <fieldset className={styles.fields} disabled={busy}>
       <Field id="recruit-title" label="제목" hint="공개 페이지에 그대로 보입니다. 예: 6기 단원 모집">
         <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required />
       </Field>
@@ -152,6 +154,7 @@ export function RecruitmentForm({ recruitment }: { recruitment?: AdminRecruitmen
         </>}
         {recruitment && recruitment.applicationCount === 0 && <Button variant="danger" className={styles.remove} disabled={busy} onClick={remove}>삭제</Button>}
       </div>
+      </fieldset>
     </Form></Panel>
   </section>;
 }

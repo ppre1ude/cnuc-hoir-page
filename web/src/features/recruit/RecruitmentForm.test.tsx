@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { nav } from "../../test/navigation";
 import { RecruitmentForm } from "./RecruitmentForm";
@@ -53,6 +53,26 @@ test("초안으로 저장하면 공개하지 않고, 빈 질문 칸은 빼고 �
   fireEvent.click(screen.getByRole("button", { name: "초안으로 저장" }));
   await waitFor(() => expect(api.createRecruitment).toHaveBeenCalledOnce());
   expect(api.createRecruitment).toHaveBeenCalledWith(expect.objectContaining({ questions: ["지원 동기"], published: false }));
+});
+
+// 저장을 기다리는 동안 고친 내용은 저장되지 않은 채 화면이 넘어가면서 사라집니다. 기다리는 동안에는 칸을 잠급니다.
+test("저장을 기다리는 동안에는 칸을 고칠 수 없고, 저장하지 못하면 다시 고칠 수 있다", async () => {
+  let fail: (reason: Error) => void = () => {};
+  api.updateRecruitment.mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+  nav.pathname = "/admin/recruitments/3/edit";
+  render(<RecruitmentForm recruitment={saved()} />);
+  fireEvent.click(screen.getByRole("button", { name: "저장" }));
+  await waitFor(() => expect(api.updateRecruitment).toHaveBeenCalled());
+  expect(screen.getByLabelText("제목")).toBeDisabled();
+  expect(screen.getByLabelText("모집 안내문")).toBeDisabled();
+  expect(screen.getByLabelText("질문 1")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "질문 더하기" })).toBeDisabled();
+
+  await act(async () => { fail(new Error("끊김")); });
+  expect(await screen.findByRole("alert")).toHaveTextContent("모집을 저장하지 못했습니다.");
+  expect(screen.getByLabelText("제목")).toBeEnabled();
+  expect(screen.getByLabelText("질문 1")).toBeEnabled();
+  expect(screen.getByRole("button", { name: "질문 더하기" })).toBeEnabled();
 });
 
 test("마감이 시작보다 앞서면 저장하지 않고 알린다", async () => {

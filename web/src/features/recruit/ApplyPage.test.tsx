@@ -83,8 +83,8 @@ test("모든 칸을 채우고 동의해야 지원서를 낼 수 있고, 내면 �
   api.submitApplication.mockResolvedValue(application());
   fireEvent.click(submit);
   expect(await screen.findByText("지원서를 냈습니다. 마감 전까지 고치거나 취소할 수 있습니다.")).toBeInTheDocument();
-  // 폼이 보여 준 질문을 함께 보냅니다. 그사이 질문이 바뀌었으면 서버가 받지 않습니다.
-  expect(api.submitApplication).toHaveBeenCalledWith({ name: "한별", phone: "010-1234-5678", questions: ["지원 동기", "노래 경험"],
+  // 폼이 보여 준 모집의 번호와 질문을 함께 보냅니다. 그사이 모집이나 질문이 바뀌었으면 서버가 받지 않습니다.
+  expect(api.submitApplication).toHaveBeenCalledWith(3, { name: "한별", phone: "010-1234-5678", questions: ["지원 동기", "노래 경험"],
     answers: ["노래가 좋아서", "없음"], consent: true });
   expect(screen.getByText("접수 완료")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "지원서 내기" })).not.toBeInTheDocument();
@@ -105,7 +105,7 @@ test("낸 지원서는 내용을 보여 주고, 고치면 그 내용으로 다�
   // 저장이 끝나면 폼이 닫히고 내 지원서가 다시 보입니다. 폼의 입력 칸이 아니라 그 안에서 찾습니다.
   await waitFor(() => expect(screen.queryByRole("button", { name: "고친 내용 저장" })).not.toBeInTheDocument());
   expect(within(screen.getByRole("region", { name: "내 지원서" })).getByText("무대에 서고 싶어서")).toBeInTheDocument();
-  expect(api.submitApplication).toHaveBeenCalledWith(expect.objectContaining({ answers: ["무대에 서고 싶어서", "없음"] }));
+  expect(api.submitApplication).toHaveBeenCalledWith(3, expect.objectContaining({ answers: ["무대에 서고 싶어서", "없음"] }));
 });
 
 test("지원 취소는 한 번 되묻고, 취소하면 빈 지원서 폼으로 돌아간다", async () => {
@@ -119,6 +119,31 @@ test("지원 취소는 한 번 되묻고, 취소하면 빈 지원서 폼으로 �
   fireEvent.click(screen.getByRole("button", { name: "지원 취소" }));
   expect(await screen.findByRole("button", { name: "지원서 내기" })).toBeInTheDocument();
   expect(screen.getByLabelText("지원 동기")).toHaveValue("");
+  // 화면이 보여 준 모집의 지원서만 취소합니다.
+  expect(api.withdrawApplication).toHaveBeenCalledWith(3);
+});
+
+// 로그아웃은 됐는데 그 뒤 내 지원 정보를 다시 받지 못했다고, 앞 사람의 계정과 지원서를 그대로 보여 주면 안 됩니다.
+test("로그아웃이 되면 내 정보를 다시 받지 못해도 로그인 전 화면으로 돌아간다", async () => {
+  show("OPEN", me("OPEN", application()));
+  await screen.findByRole("region", { name: "내 지원서" });
+  api.logoutApplicant.mockResolvedValue(undefined);
+  api.getRecruitMe.mockRejectedValue(new Error("끊김"));
+  fireEvent.click(screen.getByRole("button", { name: "로그아웃" }));
+  expect(await screen.findByRole("button", { name: "구글로 로그인" })).toBeInTheDocument();
+  expect(screen.queryByText("hanbyeol@gmail.com")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "내 지원서" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("로그아웃하지 못하면 알리고 로그인한 계정을 그대로 둔다", async () => {
+  show("OPEN", me("OPEN", application()));
+  await screen.findByRole("region", { name: "내 지원서" });
+  api.logoutApplicant.mockRejectedValue(new Error("끊김"));
+  fireEvent.click(screen.getByRole("button", { name: "로그아웃" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("로그아웃하지 못했습니다.");
+  expect(screen.getByText("hanbyeol@gmail.com")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "내 지원서" })).toBeInTheDocument();
 });
 
 test("마감 뒤 로그인 전에는 마감을 알리고 결과를 보려면 로그인하라고 한다", async () => {

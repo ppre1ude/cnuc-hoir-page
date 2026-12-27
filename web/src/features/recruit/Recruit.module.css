@@ -30,6 +30,8 @@
 .manageBadges { display: inline-flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 
 /* 모집 폼: 접수 시작과 마감을 나란히, 질문은 칸과 지우기 버튼을 한 줄에 둡니다. */
+/* 폼의 칸을 한꺼번에 잠그는 묶음입니다. 테두리와 여백을 지우고 폼과 같은 간격으로 쌓아, 묶기 전과 똑같이 보입니다. */
+.fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; margin: 0; padding: 0; border: 0; }
 .period { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .questions { display: grid; gap: var(--space-3); }
 .question { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }

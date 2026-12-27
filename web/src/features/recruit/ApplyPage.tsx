@@ -70,23 +70,25 @@ export function ApplyPage() {
     }
   }
 
+  // 로그아웃이 되면 내 정보를 다시 묻지 않고 비웁니다. 다시 묻다가 실패하면 앞 사람의 계정과 지원서가 화면에 남습니다.
   const logout = () => act(async () => {
     await logoutApplicant();
     setEditing(false);
-    setMe(await getRecruitMe());
+    setMe(null);
   }, "로그아웃하지 못했습니다.");
 
-  const submit = (input: ApplicationInput) => act(async () => {
-    const saved = await submitApplication(input);
+  // recruitmentId는 폼이 보여 준 모집입니다. 그사이 모집이 바뀌었으면 서버가 받지 않습니다.
+  const submit = (recruitmentId: number, input: ApplicationInput) => act(async () => {
+    const saved = await submitApplication(recruitmentId, input);
     setView((current) => current?.me ? { ...current, me: { ...current.me, application: saved } } : current);
     setDone(editing ? "고친 내용을 저장했습니다." : "지원서를 냈습니다. 마감 전까지 고치거나 취소할 수 있습니다.");
     setEditing(false);
   }, "지원서를 내지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
-  const withdraw = () => {
+  const withdraw = (recruitmentId: number) => {
     if (!window.confirm(withdrawPrompt)) return;
     void act(async () => {
-      await withdrawApplication();
+      await withdrawApplication(recruitmentId);
       setView((current) => current?.me ? { ...current, me: { ...current.me, application: null } } : current);
       setDone("지원을 취소했습니다.");
     }, "지원을 취소하지 못했습니다. 잠시 후 다시 시도해 주세요.");
@@ -139,7 +141,7 @@ export function ApplyPage() {
 
       {application && !(recruitment.state === "OPEN" && editing) && <MyApplicationView application={application}
         questions={me.recruitment?.questions ?? []} open={recruitment.state === "OPEN"} busy={busy}
-        onEdit={() => { setDone(""); setEditing(true); }} onWithdraw={withdraw} />}
+        onEdit={() => { setDone(""); setEditing(true); }} onWithdraw={() => withdraw(recruitment.id)} />}
 
       {recruitment.state === "CLOSED" && !application && <p>이 계정으로 낸 지원서가 없습니다. 다른 구글 계정으로 지원했다면 로그아웃한 뒤 그 계정으로 로그인해 주세요.</p>}
     </>}

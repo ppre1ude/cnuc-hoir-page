@@ -70,26 +70,31 @@ test("상태를 정하면 발표 전으로 표시되고, 결과 발표를 눌러
   api.getRecruitApplications.mockResolvedValue([applicant(11, "한별", { status: "FIRST_PASSED", publishedStatus: "FIRST_PASSED" }), applicant(12, "은솔")]);
   fireEvent.click(publish);
   expect(await screen.findByText("결과를 발표했습니다.")).toBeInTheDocument();
-  expect(api.publishResults).toHaveBeenCalledWith(3);
+  // 화면에서 본 지원서와 상태를 함께 보냅니다.
+  expect(api.publishResults).toHaveBeenCalledWith(3, [{ id: 11, status: "FIRST_PASSED" }, { id: 12, status: "SUBMITTED" }]);
   await waitFor(() => expect(row("한별")).not.toHaveTextContent("발표 전"));
 });
 
-// 결과 발표는 누르는 순간 서버에 정해져 있는 상태를 모두 공개합니다. 내 화면이 낡았으면 내가 보지 못한 상태까지 나가므로 멈춥니다.
-test("그사이 다른 운영진이 상태를 바꿨으면 발표를 멈추고 바뀐 목록을 보여 준다", async () => {
+// 발표는 서버에 정해져 있는 상태를 모두 공개합니다. 내 화면이 낡았으면 내가 보지 못한 상태까지 나가므로,
+// 화면에서 본 상태를 함께 보내고 서버가 지금 저장된 것과 다르면 발표하지 않습니다.
+test("그사이 다른 운영진이 상태를 바꿨으면 서버가 발표를 거절하고, 바뀐 목록을 다시 보여 준다", async () => {
   show(recruitment(), [applicant(11, "한별", { status: "FIRST_PASSED" }), applicant(12, "은솔")]);
   const publish = await screen.findByRole("button", { name: "결과 발표" });
   vi.spyOn(window, "confirm").mockReturnValue(true);
+  api.publishResults.mockRejectedValueOnce(new ApiRequestError(409, "APPLICATIONS_CHANGED", "그사이 지원서나 상태가 바뀌었습니다. 목록을 다시 확인한 뒤 발표해 주세요."));
   api.getRecruitApplications.mockResolvedValue([applicant(11, "한별", { status: "FIRST_PASSED" }), applicant(12, "은솔", { status: "REJECTED" })]);
   fireEvent.click(publish);
   expect(await screen.findByRole("alert")).toHaveTextContent("그사이 지원서나 상태가 바뀌었습니다. 목록을 다시 확인한 뒤 발표해 주세요.");
-  expect(api.publishResults).not.toHaveBeenCalled();
-  expect(row("은솔")).toHaveTextContent("불합격");
+  // 내가 본 것은 은솔이 접수 완료인 화면입니다.
+  expect(api.publishResults).toHaveBeenCalledWith(3, [{ id: 11, status: "FIRST_PASSED" }, { id: 12, status: "SUBMITTED" }]);
+  await waitFor(() => expect(row("은솔")).toHaveTextContent("불합격"));
   expect(row("은솔")).toHaveTextContent("발표 전");
+  expect(screen.queryByText("결과를 발표했습니다.")).not.toBeInTheDocument();
 
-  // 바뀐 목록을 본 뒤 다시 누르면 발표합니다.
+  // 바뀐 목록을 본 뒤 다시 누르면 그 목록의 상태로 발표합니다.
   fireEvent.click(screen.getByRole("button", { name: "결과 발표" }));
   expect(await screen.findByText("결과를 발표했습니다.")).toBeInTheDocument();
-  expect(api.publishResults).toHaveBeenCalledWith(3);
+  expect(api.publishResults).toHaveBeenLastCalledWith(3, [{ id: 11, status: "FIRST_PASSED" }, { id: 12, status: "REJECTED" }]);
 });
 
 test("지원서 하나는 되물은 뒤 지우고 목록을 다시 받는다", async () => {

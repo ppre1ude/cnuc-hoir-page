@@ -14,10 +14,12 @@ import kr.ac.jnu.choir.auth.GoogleLoginNonceService;
 import kr.ac.jnu.choir.auth.LoginAttemptLimiter;
 import kr.ac.jnu.choir.recruit.RecruitApplicants.Applicant;
 import kr.ac.jnu.choir.recruit.RecruitApplicationService.Application;
+import kr.ac.jnu.choir.recruit.RecruitApplicationService.Submitted;
 import kr.ac.jnu.choir.recruit.RecruitmentService.Recruitment;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -88,16 +90,18 @@ public class RecruitController {
                 applications.mine(applicant, recruitment.id()).map((item) -> mine(item, recruitment)).orElse(null));
     }
 
-    @PutMapping("/recruit/application")
-    public MyApplication submit(HttpServletRequest request, @Valid @RequestBody ApplicationInput body) {
+    // 주소의 번호는 지원 폼이 보여 준 모집입니다. 폼을 연 뒤 모집이 바뀌었으면 받지 않습니다.
+    @PutMapping("/recruit/{recruitmentId}/application")
+    public MyApplication submit(HttpServletRequest request, @PathVariable long recruitmentId, @Valid @RequestBody ApplicationInput body) {
         Applicant applicant = applicants.require(request);
-        Application saved = applications.submit(applicant, body.name(), body.phone(), body.questions(), body.answers(), body.consent());
-        return mine(saved, recruitments.current().orElseThrow());
+        Submitted saved = applications.submit(applicant, recruitmentId, body.name(), body.phone(), body.questions(), body.answers(),
+                body.consent());
+        return mine(saved.application(), saved.recruitment());
     }
 
-    @DeleteMapping("/recruit/application")
-    public ResponseEntity<Void> withdraw(HttpServletRequest request) {
-        applications.withdraw(applicants.require(request));
+    @DeleteMapping("/recruit/{recruitmentId}/application")
+    public ResponseEntity<Void> withdraw(HttpServletRequest request, @PathVariable long recruitmentId) {
+        applications.withdraw(applicants.require(request), recruitmentId);
         return ResponseEntity.noContent().build();
     }
 

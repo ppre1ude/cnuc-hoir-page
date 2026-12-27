@@ -42,8 +42,11 @@ export function loginApplicant(credential: string): Promise<{ email: string; nam
   return apiRequest("/recruit/session", json("POST", { credential }));
 }
 export function logoutApplicant(): Promise<void> { return apiRequest("/recruit/logout", json("POST")); }
-export function submitApplication(input: ApplicationInput): Promise<MyApplication> { return apiRequest("/recruit/application", json("PUT", input)); }
-export function withdrawApplication(): Promise<void> { return apiRequest("/recruit/application", json("DELETE")); }
+// recruitmentId는 폼이 보여 준 모집입니다. 폼을 연 뒤 모집이 바뀌었으면 서버가 다른 모집에 쓰지 않고 거절합니다.
+export function submitApplication(recruitmentId: number, input: ApplicationInput): Promise<MyApplication> {
+  return apiRequest(`/recruit/${recruitmentId}/application`, json("PUT", input));
+}
+export function withdrawApplication(recruitmentId: number): Promise<void> { return apiRequest(`/recruit/${recruitmentId}/application`, json("DELETE")); }
 
 // 운영진의 모집 관리입니다.
 export type RecruitmentInput = {
@@ -69,7 +72,10 @@ export function getRecruitApplications(id: number): Promise<AdminApplication[]> 
 export function decideApplication(id: number, applicationId: number, status: ApplicationStatus): Promise<void> {
   return apiRequest(`/admin/recruitments/${id}/applications/${applicationId}/status`, json("PUT", { status }));
 }
-export function publishResults(id: number): Promise<void> { return apiRequest(`/admin/recruitments/${id}/results`, json("POST")); }
+// reviewed는 화면에서 본 지원서와 상태입니다. 서버가 지금 저장된 것과 견줘, 하나라도 다르면 발표하지 않습니다.
+export function publishResults(id: number, reviewed: { id: number; status: ApplicationStatus }[]): Promise<void> {
+  return apiRequest(`/admin/recruitments/${id}/results`, json("POST", { applications: reviewed }));
+}
 export function deleteApplication(id: number, applicationId: number): Promise<void> {
   return apiRequest(`/admin/recruitments/${id}/applications/${applicationId}`, json("DELETE"));
 }

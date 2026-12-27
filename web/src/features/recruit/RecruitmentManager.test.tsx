@@ -42,6 +42,15 @@ test("만들거나 지우고 돌아오면 결과를 한 번 알리고 주소에�
   await waitFor(() => expect(nav.replaced).toContain("/admin/recruitments"));
 });
 
+// done 값으로 __proto__가 오면 안내문 대신 객체가 나와, 그대로 그리다가 화면이 깨집니다.
+test("모르는 done 값은 무시하고 목록을 그대로 보여 준다", async () => {
+  getAdminRecruitments.mockResolvedValue([item(3, "6기 단원 모집", "OPEN", true, 1)]);
+  nav.search = "done=__proto__";
+  render(<RecruitmentManager />);
+  expect(await screen.findByRole("link", { name: "6기 단원 모집" })).toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
 test("목록을 받지 못하면 알리고 다시 시도한다", async () => {
   getAdminRecruitments.mockRejectedValueOnce(new Error("실패")).mockResolvedValueOnce([item(3, "6기 단원 모집", "OPEN", true, 1)]);
   render(<RecruitmentManager />);
