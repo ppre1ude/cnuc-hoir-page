@@ -5,3 +5,16 @@ services:
     networks:
       - api_private
       - edge
+
+  # 구글 대신 실행기가 만든 키로 서명한 로그인 토큰을 받습니다. 이 세 값은 이 파일에서만 주며 운영 설정에는 없습니다.
+  # 값은 npm run test:e2e 실행기(web/e2e/run.mjs)가 실행마다 넣습니다.
+  api:
+    environment:
+      SPRING_PROFILES_ACTIVE: e2e
+      GOOGLE_CLIENT_ID: ${E2E_GOOGLE_CLIENT_ID:?격리 테스트 실행기로 띄워 주세요}
+      CHOIR_E2E_GOOGLE_SIGNING_KEY: ${CHOIR_E2E_GOOGLE_SIGNING_KEY:?격리 테스트 실행기로 띄워 주세요}
+
+  web:
+    build:
+      args:
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${E2E_GOOGLE_CLIENT_ID:?격리 테스트 실행기로 띄워 주세요}

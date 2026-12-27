@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("방문자에게 회원 행사·공지·투표·출석이 노출되지 않는다", async ({ page, request }) => {
+test("방문자에게 단원 일정, 공지, 투표, 출석이 노출되지 않는다", async ({ page, request }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });

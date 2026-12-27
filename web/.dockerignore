@@ -2,4 +2,10 @@ node_modules
 .next
 coverage
 *.log
+# e2e 스펙과 실행 결과는 이미지에 넣지 않습니다. 넣으면 실행할 때마다 웹 이미지를 새로 빌드합니다.
+e2e
+playwright.config.ts
+test-results
+playwright-report
+*.tsbuildinfo
 .env*

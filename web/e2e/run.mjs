@@ -19,6 +19,10 @@ const environment = {
   POSTGRES_PASSWORD: databasePassword,
   E2E_DB_PASSWORD: databasePassword,
   CHOIR_E2E_RUN_TOKEN: runToken,
+  // 구글 로그인 대역입니다. 클라이언트 ID는 서버의 E2eGoogleLoginConfig.CLIENT_ID와 같아야 서버가 뜨고,
+  // 서명 키는 실행마다 새로 만들어 서버와 테스트만 압니다.
+  E2E_GOOGLE_CLIENT_ID: "e2e.apps.googleusercontent.invalid",
+  CHOIR_E2E_GOOGLE_SIGNING_KEY: randomBytes(32).toString("hex"),
 };
 
 function docker(args, options = {}) {
@@ -122,6 +126,13 @@ environment.CHOIR_E2E_RUN_MANIFEST = manifestPath;
 let exitCode = 1;
 try {
   console.log(`격리 테스트 프로젝트: ${projectName}`);
+  // 이미지 빌드는 Gradle 배포판과 글꼴을 내려받다 끊길 때가 있어 두 번 더 시도합니다. 끝난 단계는 캐시에 남습니다.
+  for (let attempt = 1; ; attempt++) {
+    const build = spawnSync("docker", ["compose", ...composeFiles, "build"], { cwd: root, env: environment, stdio: "inherit" });
+    if (build.status === 0) break;
+    if (attempt === 3) throw new Error("Docker 이미지를 빌드하지 못했습니다.");
+    console.log("이미지 빌드를 다시 시도합니다.");
+  }
   const result = spawnSync(process.execPath,
     [path.join(webRoot, "node_modules/@playwright/test/cli.js"), "test", ...process.argv.slice(2)],
     { cwd: webRoot, env: environment, stdio: "inherit" });
