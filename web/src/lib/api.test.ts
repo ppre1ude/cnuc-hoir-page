@@ -67,6 +67,19 @@ test("권한 부족 403은 이동하지 않고 등록된 함수에 알립니다"
   expect(listener).toHaveBeenCalledTimes(1);
 });
 
+// 화면을 켜 둔 사이 OB가 된 단원은 회비와 비품 요청에서 이 403을 받습니다. 세션을 다시 받아야 화면이 "활동 단원만" 안내로 바뀝니다.
+test("활동 단원만 쓰는 기능의 403도 이동하지 않고 등록된 함수에 알립니다", async () => {
+  const replace = vi.fn();
+  vi.stubGlobal("window", { location: { origin: "https://choir.example", replace } });
+  const listener = vi.fn();
+  const unsubscribe = onPermissionDenied(listener);
+  respond(403, { code: "ACTIVE_MEMBER_REQUIRED", message: "활동 단원만 이용할 수 있습니다." });
+  await expect(apiRequest("/ledger")).rejects.toMatchObject({ code: "ACTIVE_MEMBER_REQUIRED" });
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(replace).not.toHaveBeenCalled();
+  unsubscribe();
+});
+
 test("쓰기 요청이 끝나면 구독자에게 알리고, 인증 쓰기는 알리지 않습니다", async () => {
   const responses = [
     { ok: true, status: 204 },
@@ -191,4 +204,15 @@ test("로그인과 로그아웃 뒤에는 토큰을 새로 받습니다", async 
   await apiRequest("/auth/logout", { method: "POST" });
   await apiRequest("/a", { method: "PUT" });
   expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/auth/csrf"))).toHaveLength(2);
+});
+
+// 입단 지원과 공개 화면은 단원이 아닌 사람이 씁니다. 401을 받아도 단원 로그인 화면으로 보내지 않습니다.
+test.each(["/recruit/me", "/public/recruitment"])("%s의 401과 승인 필요 403은 화면을 옮기지 않습니다", async (path) => {
+  const replace = vi.fn();
+  vi.stubGlobal("window", { location: { origin: "https://choir.example", pathname: "/apply", search: "", hash: "", replace } });
+  respond(401, { code: "RECRUIT_LOGIN_REQUIRED", message: "구글 계정으로 로그인해 주세요." });
+  await expect(apiRequest(path, { cache: "no-store" })).rejects.toMatchObject({ status: 401, code: "RECRUIT_LOGIN_REQUIRED" });
+  respond(403, { code: "APPROVAL_REQUIRED", message: "승인 필요" });
+  await expect(apiRequest(path, { cache: "no-store" })).rejects.toMatchObject({ status: 403 });
+  expect(replace).not.toHaveBeenCalled();
 });

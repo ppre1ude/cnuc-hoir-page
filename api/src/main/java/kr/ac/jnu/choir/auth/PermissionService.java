@@ -31,8 +31,7 @@ public class PermissionService {
     @Transactional(readOnly = true)
     public Set<Permission> of(Member member) {
         if (member.getStatus() != AccountStatus.APPROVED) return Set.of();
-        return Permissions.of(member.isAdmin(), member.getMemberType(),
-                rolesOf(member).stream().map(MemberRole::getRole).toList());
+        return Permissions.ofRoles(member.isAdmin(), member.getMemberType(), rolesOf(member));
     }
 
     // 서비스 안에서 잠금 조회로 다시 확인할 때 씁니다.

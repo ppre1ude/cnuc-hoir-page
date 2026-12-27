@@ -57,6 +57,14 @@ test("돌아온 결과 안내를 한 번 보이고 주소에서 지웁니다", a
   expect(getAdminNotices).toHaveBeenCalledTimes(1);
 });
 
+// done 값으로 __proto__가 오면 안내문 대신 객체가 나와, 그대로 그리다가 화면이 깨집니다.
+test("모르는 done 값은 무시하고 목록을 그대로 보입니다", async () => {
+  nav.search = "done=__proto__";
+  renderWithSession(<NoticeManager />, staff);
+  expect(await screen.findByRole("link", { name: /연주회 안내/ })).toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
 test("빈 목록과 실패를 안내합니다", async () => {
   vi.mocked(getAdminNotices).mockResolvedValue({ items: [], page: 0, size: 20, total: 0 });
   renderWithSession(<NoticeManager />, staff);

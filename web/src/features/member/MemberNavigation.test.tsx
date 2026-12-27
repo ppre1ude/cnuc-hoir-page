@@ -23,6 +23,22 @@ test("메뉴는 홈, 공지, 내 출석, 자료실 순서이고 일정 상세에
   expect(screen.getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
 });
 
+test("홈에서 들어가는 캘린더 연결 화면에서도 홈이 켜집니다", () => {
+  nav.pathname = "/calendar-sync";
+  renderWithSession(<MemberNavigation />, sessionFixture());
+  expect(screen.getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
+});
+
+test("자료실에서 들어가는 회비 사용 내역과 비품 대여에서는 자료실이 켜집니다", () => {
+  for (const pathname of ["/ledger", "/supplies"]) {
+    nav.pathname = pathname;
+    renderWithSession(<MemberNavigation />, sessionFixture());
+    expect(screen.getByRole("link", { name: "자료실" }), pathname).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "홈" }), pathname).not.toHaveAttribute("aria-current");
+    cleanup();
+  }
+});
+
 test("세션을 기다리는 동안에도 로고와 로그아웃을 보여 줍니다", () => {
   vi.mocked(getSession).mockReturnValue(new Promise(() => undefined));
   render(<SessionProvider><MemberNavigation /></SessionProvider>);

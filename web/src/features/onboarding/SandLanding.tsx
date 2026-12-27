@@ -7,6 +7,7 @@ import { ActionLink, BrandLogo } from "../../components/ui";
 import { concert } from "../concert/concert";
 import { stagePhoto } from "./activityPhotos";
 import { choirChannels } from "./choirProfile";
+import { useApplyLink } from "../recruit/useApplyLink";
 import { historyByYear, publicNews } from "./newsItems";
 import { PublicNav } from "./PublicNav";
 import { startSandStage } from "./sand/stage";
@@ -44,6 +45,7 @@ export function SandLanding({ showConcert = false }: { showConcert?: boolean }) 
   const rootRef = useRef<HTMLDivElement>(null);
   const markSrc = getImageProps({ src: MARK.src, alt: "", width: 540, height: Math.round(540 * MARK.height / MARK.width) }).props.src;
   const years = historyByYear(publicNews);
+  const apply = useApplyLink();
 
   useEffect(() => {
     const root = rootRef.current;
@@ -134,8 +136,9 @@ export function SandLanding({ showConcert = false }: { showConcert?: boolean }) 
         {/* 지원 */}
         <section className={`${styles.scene} ${styles.centered} ${styles.join}`} data-scene="6" data-sand-mark="6" aria-labelledby="landing-join-title">
           <h2 className={styles.title} id="landing-join-title">함께 노래해요.</h2>
-          <ActionLink size="large" className={styles.apply} href={choirChannels.application} target="_blank" rel="noopener noreferrer">
-            지원서 작성하기 <span aria-hidden="true">↗</span>
+          {/* 포털에 게시된 모집이 있으면 지원 페이지로, 없으면 구글 폼을 새 창으로 엽니다. 화살표는 사이트 밖으로 나갈 때만 붙입니다. */}
+          <ActionLink size="large" className={styles.apply} href={apply.href} {...(apply.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+            지원서 작성하기{apply.external && <> <span aria-hidden="true">↗</span></>}
           </ActionLink>
           <nav className={styles.channels} aria-label="공식 채널">
             <a href={choirChannels.instagram} target="_blank" rel="noopener noreferrer">인스타그램 ↗</a>

@@ -70,3 +70,18 @@ test("다시 시도가 또 실패하면 다시 시도 버튼에 포커스를 돌
   // 처음 요청과 자동 재시도 한 번, 사용자가 누른 다시 시도 한 번입니다. 누른 다시 시도는 자동으로 반복하지 않습니다.
   expect(getSession).toHaveBeenCalledTimes(3);
 });
+
+test("활동 단원만 보는 화면은 OB에게 본문 대신 안내를 보여 줍니다", () => {
+  renderWithSession(<PageGate skeleton={skeleton} activeOnly><Body /></PageGate>, sessionFixture({ memberType: "OB", permissions: [] }));
+  expect(screen.getByText("활동 단원만 볼 수 있는 화면입니다.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "홈으로 가기" })).toHaveAttribute("href", "/dashboard");
+  expect(screen.queryByText(/본문:/)).not.toBeInTheDocument();
+});
+
+test("활동 단원만 보는 화면을 활동 단원과 사이트 관리자는 봅니다", () => {
+  renderWithSession(<PageGate skeleton={skeleton} activeOnly><Body /></PageGate>);
+  expect(screen.getByText("본문:단원")).toBeInTheDocument();
+  cleanup();
+  renderWithSession(<PageGate skeleton={skeleton} activeOnly><Body /></PageGate>, sessionFixture({ name: "관리자", memberType: null, admin: true }));
+  expect(screen.getByText("본문:관리자")).toBeInTheDocument();
+});

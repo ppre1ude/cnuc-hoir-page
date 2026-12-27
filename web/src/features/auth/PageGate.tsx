@@ -2,15 +2,17 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { ActionLink, Button, Feedback } from "../../components/ui";
-import { can, type Permission } from "./session";
+import { can, isActiveMember, type Permission } from "./session";
 import { useSessionState } from "./SessionProvider";
 import { SLOW_AFTER_MS, SLOW_MESSAGE, WaitingScore } from "./WaitingScore";
 import styles from "./PageGate.module.css";
 
 // 각 라우트 페이지가 본문을 감쌉니다. 대기·느린 대기·실패·권한 없음 화면은 여기서만 그립니다.
-export function PageGate({ skeleton, permission, children }: {
+// activeOnly는 OB에게 닫힌 화면(회비 사용 내역, 비품 대여)에 씁니다.
+export function PageGate({ skeleton, permission, activeOnly = false, children }: {
   skeleton: ReactNode;
   permission?: Permission;
+  activeOnly?: boolean;
   children: ReactNode;
 }) {
   const { status, session, refresh } = useSessionState();
@@ -44,6 +46,12 @@ export function PageGate({ skeleton, permission, children }: {
   if (permission && !can(session, permission)) {
     return <div className={styles.message}>
       <p>이 기능을 쓸 권한이 없습니다.</p>
+      <ActionLink href="/dashboard" variant="secondary">홈으로 가기</ActionLink>
+    </div>;
+  }
+  if (activeOnly && !isActiveMember(session)) {
+    return <div className={styles.message}>
+      <p>활동 단원만 볼 수 있는 화면입니다.</p>
       <ActionLink href="/dashboard" variant="secondary">홈으로 가기</ActionLink>
     </div>;
   }
