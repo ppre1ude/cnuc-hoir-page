@@ -26,6 +26,10 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
   // 새 비품 폼과 고치는 폼은 따로 엽니다. 하나를 연다고 다른 폼이 닫혀 쓰던 내용이 사라지면 안 됩니다.
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
+  // 폼이 저장을 기다리는 동안에도 목록의 버튼을 잠급니다. 그사이 다른 비품의 고치기를 열면 기다리던 폼이 닫혀,
+  // 먼저 보낸 저장이 끝나면서 나중에 연 폼을 닫거나 실패한 것을 알릴 곳이 없어집니다.
+  const [saving, setSaving] = useState(false);
+  const locked = busy || saving;
   const focusAfter = useRef<string | null>(null);
 
   useEffect(() => {
@@ -80,7 +84,7 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
     {done && <Feedback>{done}</Feedback>}
     {error && <Feedback tone="error">{error}</Feedback>}
     {adding && <Panel className={styles.newItem}>
-      <SupplyItemForm onSaved={(message) => { setAdding(false); saved(ADD_BUTTON)(message); }}
+      <SupplyItemForm onPending={setSaving} onSaved={(message) => { setAdding(false); saved(ADD_BUTTON)(message); }}
         onCancel={() => { focusAfter.current = ADD_BUTTON; setAdding(false); }} />
     </Panel>}
     {failed && <Feedback tone="error">비품 목록을 불러오지 못했습니다. <Button variant="secondary" onClick={() => { setFailed(false); setItems(null); setReload((count) => count + 1); }}>다시 시도</Button></Feedback>}
@@ -100,24 +104,24 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
             <span aria-hidden="true">빌려 간 사람</span>
             <ul role="list" aria-label={`${item.name} 빌려 간 사람`}>{item.loans.map((loan) => <li key={loan.id}>
               {loan.memberName} ({shortDate(seoulDateKey(loan.borrowedAt))})
-              {manage && <Button variant="ghost" size="small" disabled={busy} aria-label={`${loan.memberName} ${item.name} 반납 처리`}
+              {manage && <Button variant="ghost" size="small" disabled={locked} aria-label={`${loan.memberName} ${item.name} 반납 처리`}
                 onClick={() => act(() => returnLoan(loan.id), "반납 처리했습니다.")}>반납 처리</Button>}
             </li>)}</ul>
           </div>}
         </div>
         <div className={styles.itemActions}>
-          {!manage && mine && <Button variant="primary" disabled={busy} aria-label={`${item.name} 반납`}
+          {!manage && mine && <Button variant="primary" disabled={locked} aria-label={`${item.name} 반납`}
             onClick={() => act(() => returnLoan(mine.id), "반납했습니다.")}>반납</Button>}
-          {!manage && !mine && item.available > 0 && <Button disabled={busy} aria-label={`${item.name} 빌리기`}
+          {!manage && !mine && item.available > 0 && <Button disabled={locked} aria-label={`${item.name} 빌리기`}
             onClick={() => act(() => borrowSupply(item.id), "빌렸습니다. 제자리에 돌려놓은 뒤 반납을 눌러 주세요.")}>빌리기</Button>}
           {manage && <>
-            <Button id={editButton(item.id)} variant="ghost" size="small" disabled={busy} aria-label={`${item.name} 고치기`} aria-expanded={editing === item.id}
+            <Button id={editButton(item.id)} variant="ghost" size="small" disabled={locked} aria-label={`${item.name} 고치기`} aria-expanded={editing === item.id}
               onClick={() => { setEditing(editing === item.id ? null : item.id); setDone(""); setError(""); }}>고치기</Button>
-            <Button variant="ghost" size="small" disabled={busy} aria-label={`${item.name} 지우기`} onClick={() => remove(item)}>지우기</Button>
+            <Button variant="ghost" size="small" disabled={locked} aria-label={`${item.name} 지우기`} onClick={() => remove(item)}>지우기</Button>
           </>}
         </div>
         {manage && editing === item.id && <div className={styles.editForm}>
-          <SupplyItemForm item={item} onSaved={(message) => { setEditing(null); saved(editButton(item.id))(message); }}
+          <SupplyItemForm item={item} onPending={setSaving} onSaved={(message) => { setEditing(null); saved(editButton(item.id))(message); }}
             onCancel={() => { focusAfter.current = editButton(item.id); setEditing(null); }} />
         </div>}
       </Row>;
@@ -125,8 +129,10 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
   </Shell>;
 }
 
-// 새 비품과 고치기가 함께 쓰는 폼입니다.
-function SupplyItemForm({ item, onSaved, onCancel }: { item?: SupplyItem; onSaved: (message: string) => void; onCancel: () => void }) {
+// 새 비품과 고치기가 함께 쓰는 폼입니다. onPending은 저장을 기다리는 동안을 알립니다.
+function SupplyItemForm({ item, onSaved, onPending, onCancel }: {
+  item?: SupplyItem; onSaved: (message: string) => void; onPending: (pending: boolean) => void; onCancel: () => void;
+}) {
   const [name, setName] = useState(item?.name ?? "");
   const [quantityText, setQuantityText] = useState(item ? String(item.quantity) : "1");
   const [note, setNote] = useState(item?.note ?? "");
@@ -142,6 +148,7 @@ function SupplyItemForm({ item, onSaved, onCancel }: { item?: SupplyItem; onSave
     const input = { name: name.trim(), note: note.trim(), quantity };
     setBusy(true);
     setError("");
+    onPending(true);
     try {
       if (item) await updateSupply(item.id, input);
       else await createSupply(input);
@@ -149,6 +156,8 @@ function SupplyItemForm({ item, onSaved, onCancel }: { item?: SupplyItem; onSave
     } catch (caught) {
       setError(failure(caught));
       setBusy(false);
+    } finally {
+      onPending(false);
     }
   }
 

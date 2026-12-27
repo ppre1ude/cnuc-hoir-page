@@ -12,6 +12,9 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -394,5 +397,42 @@ class LedgerTest {
             assertThat(edited ^ removed).as("round " + round).isTrue();
             assertThat(texts(history(id), "action")).as("round " + round).containsExactly("CREATE", edited ? "UPDATE" : "DELETE");
         }
+    }
+
+    // 다른 연결이 잠금 앞에서 멈출 때까지 기다립니다.
+    private void awaitBlocked() throws Exception {
+        for (int tries = 0; tries < 400; tries++) {
+            if (jdbc.queryForObject("SELECT COUNT(*) FROM pg_locks WHERE NOT granted", Integer.class) > 0) return;
+            Thread.sleep(25);
+        }
+        throw new AssertionError("읽는 요청이 잠금 앞에서 멈추지 않았습니다.");
+    }
+
+    // 잔액, 해 목록, 줄 목록은 문장 셋으로 읽습니다. 읽는 사이에 다른 사람의 줄이 들어와도 한 응답은 같은 순간의 장부여야 합니다.
+    // 그렇지 않으면 새 줄이 목록과 수입 합계에는 있고 잔액에는 없는 응답이 나갑니다.
+    @Test void aReadShowsOneMomentEvenWhenAnEntryLandsMidway() throws Exception {
+        create("2026-03-02", "INCOME", "1학기 회비", 5_000);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try (Connection writer = DriverManager.getConnection(database.getJdbcUrl(), database.getUsername(), database.getPassword());
+                Statement statement = writer.createStatement()) {
+            writer.setAutoCommit(false);
+            // 줄 목록을 읽는 마지막 문장만 이 잠금 앞에서 멈춥니다. 잔액과 해 목록을 읽는 앞의 두 문장은 기록 표를 보지 않습니다.
+            statement.execute("LOCK TABLE ledger_entry_log IN ACCESS EXCLUSIVE MODE");
+            Future<JsonNode> reading = pool.submit(() -> ledger(member, "?year=2026"));
+            awaitBlocked();
+            statement.execute("INSERT INTO ledger_entry (occurred_on,kind,title,amount,memo,created_by_member_id,created_at,updated_at) "
+                    + "SELECT DATE '2026-03-03','INCOME','후원금',1000,'',created_by_member_id,created_at,updated_at FROM ledger_entry");
+            writer.commit();
+
+            JsonNode read = reading.get(20, TimeUnit.SECONDS);
+            assertThat(read.get("balance").asLong()).isEqualTo(read.get("income").asLong() - read.get("expense").asLong());
+            assertThat(read.get("entries")).hasSize(1);
+        } finally {
+            pool.shutdownNow();
+        }
+        // 다음에 읽으면 새 줄까지 보입니다.
+        JsonNode after = ledger(member, "?year=2026");
+        assertThat(after.get("balance").asLong()).isEqualTo(6_000);
+        assertThat(after.get("entries")).hasSize(2);
     }
 }

@@ -7,6 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -307,5 +310,46 @@ class SupplyTest {
 
         assertThat(giveBack(loan, manager).getStatus()).isEqualTo(204);
         assertThat(list(session(eunsol)).get(0).get("available").asInt()).isEqualTo(1);
+    }
+
+    // 다른 연결이 잠금 앞에서 멈출 때까지 기다립니다.
+    private void awaitBlocked() throws Exception {
+        for (int tries = 0; tries < 400; tries++) {
+            if (jdbc.queryForObject("SELECT COUNT(*) FROM pg_locks WHERE NOT granted", Integer.class) > 0) return;
+            Thread.sleep(25);
+        }
+        throw new AssertionError("읽는 요청이 잠금 앞에서 멈추지 않았습니다.");
+    }
+
+    // 대여 목록과 비품 수량은 문장 둘로 읽습니다. 그 사이에 반납과 수량 변경이 끝나도 한 응답은 같은 순간의 목록이어야 합니다.
+    // 그렇지 않으면 반납한 대여가 아직 열린 것으로 보이고 남은 수량이 0보다 작게 나갑니다.
+    @Test void aReadShowsOneMomentEvenWhenAReturnLandsMidway() throws Exception {
+        long stand = create("보면대", 2);
+        long first = borrowed(stand, hanbyeol);
+        borrowed(stand, eunsol);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try (Connection writer = DriverManager.getConnection(database.getJdbcUrl(), database.getUsername(), database.getPassword());
+                Statement statement = writer.createStatement()) {
+            writer.setAutoCommit(false);
+            // 수량을 읽는 둘째 문장만 이 잠금 앞에서 멈춥니다. 대여를 읽는 첫 문장은 비품 표를 보지 않습니다.
+            statement.execute("LOCK TABLE supply_item IN ACCESS EXCLUSIVE MODE");
+            Future<JsonNode> reading = pool.submit(() -> list(manager));
+            awaitBlocked();
+            statement.execute("UPDATE supply_loan SET returned_at = CURRENT_TIMESTAMP(6), returned_by_member_id = member_id WHERE id = " + first);
+            statement.execute("UPDATE supply_item SET quantity = 1 WHERE id = " + stand);
+            writer.commit();
+
+            JsonNode item = reading.get(20, TimeUnit.SECONDS).get(0);
+            assertThat(item.get("quantity").asInt()).isEqualTo(2);
+            assertThat(item.get("loans")).hasSize(2);
+            assertThat(item.get("available").asInt()).isZero();
+        } finally {
+            pool.shutdownNow();
+        }
+        // 다음에 읽으면 반납과 줄인 수량이 함께 보입니다.
+        JsonNode after = list(manager).get(0);
+        assertThat(after.get("quantity").asInt()).isEqualTo(1);
+        assertThat(after.get("loans")).hasSize(1);
+        assertThat(after.get("available").asInt()).isZero();
     }
 }

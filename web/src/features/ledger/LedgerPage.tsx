@@ -31,6 +31,10 @@ export function LedgerPage({ manage = false }: { manage?: boolean }) {
   const [stale, setStale] = useState("");
   // 쓰기 뒤 표를 다시 받는 동안에는 줄의 버튼을 잠급니다. 옛 판이 담긴 줄로 폼을 열면 방금 한 내 변경에 내가 막힙니다.
   const [refreshing, setRefreshing] = useState(false);
+  // 줄의 폼이 저장을 기다리는 동안에도 줄의 버튼과 해 고르기를 잠급니다. 그사이 다른 줄의 폼을 열거나 해를 바꾸면
+  // 기다리던 폼이 닫혀, 먼저 보낸 저장이 끝나면서 나중에 연 폼을 닫거나 실패한 것을 알릴 곳이 없어집니다.
+  const [writing, setWriting] = useState(false);
+  const locked = refreshing || writing;
   const focusAfter = useRef<string | null>(null);
   const key = String(year);
 
@@ -54,13 +58,15 @@ export function LedgerPage({ manage = false }: { manage?: boolean }) {
   const error = failed === key;
   const refresh = () => { setRefreshing(true); setReload((count) => count + 1); };
   // 저장한 줄이 지금 보는 해와 다른 해의 것이면 그 해의 표로 옮깁니다. 적은 줄이 안 보이면 안 들어간 줄 알고 다시 적게 됩니다.
+  // 해를 옮길 때도 다시 받기를 함께 겁니다. 저장을 기다리는 사이에 이미 그 해로 옮겨 가 있으면 해가 그대로라,
+  // 해만 바꿔서는 표를 다시 받지 않아 줄의 버튼이 잠긴 채 남습니다.
   const saved = (focus: string) => (message: string, entry?: LedgerEntry) => {
     focusAfter.current = focus;
     setDone(message);
     setStale("");
     const savedYear = entry ? Number(entry.occurredOn.slice(0, 4)) : null;
-    if (savedYear !== null && data && savedYear !== data.year) { setRefreshing(true); setYear(savedYear); }
-    else refresh();
+    if (savedYear !== null && data && savedYear !== data.year) setYear(savedYear);
+    refresh();
   };
   // 그사이 다른 사람이 바꾼 줄입니다. 낡은 값이 담긴 폼을 닫고 알린 뒤 바뀐 표를 다시 받습니다.
   const outdated = (focus: string) => (message: string) => {
@@ -93,7 +99,7 @@ export function LedgerPage({ manage = false }: { manage?: boolean }) {
     </Panel>}
     {loaded && <div className={styles.year}>
       <label className={styles.yearLabel} htmlFor="ledger-year">해</label>
-      <Select id="ledger-year" value={String(year ?? loaded.data.year)}
+      <Select id="ledger-year" value={String(year ?? loaded.data.year)} disabled={writing}
         onChange={(event) => { setYear(Number(event.target.value)); setForm(null); setHistory(null); setDone(""); setStale(""); }}>
         {loaded.data.years.map((option) => <option key={option} value={option}>{option}년</option>)}
       </Select>
@@ -133,9 +139,9 @@ export function LedgerPage({ manage = false }: { manage?: boolean }) {
                   {hasHistory && <Button variant="ghost" size="small" aria-label={`${entry.title} 기록 보기`} aria-expanded={showHistory}
                     onClick={() => setHistory(showHistory ? null : entry.id)}>기록 보기</Button>}
                   {manage && !entry.deleted && <>
-                    <Button id={rowButton(entry.id, "edit")} variant="ghost" size="small" disabled={refreshing} aria-label={`${entry.title} 고치기`}
+                    <Button id={rowButton(entry.id, "edit")} variant="ghost" size="small" disabled={locked} aria-label={`${entry.title} 고치기`}
                       aria-expanded={mode === "edit"} onClick={() => toggleForm(entry.id, "edit")}>고치기</Button>
-                    <Button id={rowButton(entry.id, "delete")} variant="ghost" size="small" disabled={refreshing} aria-label={`${entry.title} 지우기`}
+                    <Button id={rowButton(entry.id, "delete")} variant="ghost" size="small" disabled={locked} aria-label={`${entry.title} 지우기`}
                       aria-expanded={mode === "delete"} onClick={() => toggleForm(entry.id, "delete")}>지우기</Button>
                   </>}
                 </span>}
@@ -145,10 +151,10 @@ export function LedgerPage({ manage = false }: { manage?: boolean }) {
             </tr>
             {(showHistory || mode) && <tr className={styles.detail}><td colSpan={4}>
               {showHistory && <LedgerHistory entry={entry} />}
-              {mode === "edit" && <LedgerEntryForm entry={entry}
+              {mode === "edit" && <LedgerEntryForm entry={entry} onPending={setWriting}
                 onSaved={(message, changed) => { setForm(null); saved(rowButton(entry.id, "edit"))(message, changed); }}
                 onStale={outdated(rowButton(entry.id, "edit"))} onCancel={() => closeForm(rowButton(entry.id, "edit"))} />}
-              {mode === "delete" && <LedgerDeleteForm entry={entry}
+              {mode === "delete" && <LedgerDeleteForm entry={entry} onPending={setWriting}
                 onDeleted={(message) => { setForm(null); saved(ADD_BUTTON)(message); }}
                 onStale={outdated(rowButton(entry.id, "delete"))} onCancel={() => closeForm(rowButton(entry.id, "delete"))} />}
             </td></tr>}

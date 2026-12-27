@@ -12,6 +12,7 @@ import kr.ac.jnu.choir.member.Member;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 // 동아리방 비품과 대여입니다. 빌리기 한 번은 한 개이고, 단원이 직접 빌리고 반납합니다.
@@ -27,7 +28,9 @@ public class SupplyService {
     }
 
     // 지우지 않은 비품과 아직 반납하지 않은 대여입니다. 지난 대여는 표에 남지만 보내지 않습니다.
-    @Transactional(readOnly = true)
+    // 문장 둘이 같은 순간의 목록을 읽게 합니다. 기본 격리 수준에서는 문장마다 따로 읽어, 그 사이에 반납과 수량 변경이 끝나면
+    // 반납한 대여가 열린 채 보이고 남은 수량이 0보다 작게 나갑니다.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<Item> list(Member viewer) {
         Map<Long, List<Loan>> loans = new HashMap<>();
         jdbc.query("SELECT l.item_id,l.id,m.name,l.borrowed_at,l.member_id FROM supply_loan l JOIN member m ON m.id = l.member_id "

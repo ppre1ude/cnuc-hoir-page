@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiRequestError } from "../../lib/api";
 import { SuppliesPage } from "./SuppliesPage";
@@ -146,6 +146,30 @@ test("수량을 빌려 간 수보다 적게 줄이면 서버의 거절 이유를
   fireEvent.click(form.getByRole("button", { name: "저장" }));
   expect(await form.findByRole("alert")).toHaveTextContent("빌려 간 수보다 적게 줄일 수 없습니다.");
   expect(form.getByLabelText("수량")).toHaveValue(1);
+  // 저장이 거절되면 잠금이 풀려 다른 비품도 다시 고칠 수 있습니다.
+  expect(row("튜너").getByRole("button", { name: "튜너 고치기" })).toBeEnabled();
+});
+
+// 한 비품의 저장을 기다리는 동안 다른 비품의 고치기를 열 수 있으면, 먼저 보낸 저장이 끝나면서 나중에 연 폼을 닫아 쓰던 내용이 사라집니다.
+test("한 비품의 저장을 기다리는 동안에는 다른 비품의 폼을 열 수 없다", async () => {
+  let finish: (value: SupplyItem) => void = () => {};
+  api.updateSupply.mockReturnValue(new Promise<SupplyItem>((resolve) => { finish = resolve; }));
+  render(<SuppliesPage manage />);
+  await screen.findByRole("list", { name: "비품 목록" });
+  fireEvent.click(row("보면대").getByRole("button", { name: "보면대 고치기" }));
+  const form = within(screen.getByRole("form", { name: "보면대 고치기" }));
+  fireEvent.change(form.getByLabelText("수량"), { target: { value: "12" } });
+  fireEvent.click(form.getByRole("button", { name: "저장" }));
+  await waitFor(() => expect(api.updateSupply).toHaveBeenCalled());
+
+  expect(row("튜너").getByRole("button", { name: "튜너 고치기" })).toBeDisabled();
+  expect(row("튜너").getByRole("button", { name: "튜너 지우기" })).toBeDisabled();
+  expect(row("보면대").getByRole("button", { name: "보면대 고치기" })).toBeDisabled();
+  expect(screen.getByRole("form", { name: "보면대 고치기" })).toBeInTheDocument();
+
+  await act(async () => { finish(items()[0]); });
+  expect(await screen.findByText("비품을 고쳤습니다.")).toBeInTheDocument();
+  await waitFor(() => expect(row("튜너").getByRole("button", { name: "튜너 고치기" })).toBeEnabled());
 });
 
 test("지우기는 확인을 받은 뒤에만 지운다", async () => {

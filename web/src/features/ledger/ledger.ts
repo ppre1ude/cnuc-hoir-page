@@ -29,13 +29,14 @@ export function parseAmount(text: string): number | null {
   return amount >= 1 && amount <= 1_000_000_000 ? amount : null;
 }
 
-// 고치기 전과 뒤에서 달라진 칸만 고릅니다.
+// 고치기 전과 뒤에서 달라진 칸만 고릅니다. 저장된 값으로 견준 뒤에 보여 줄 글자로 바꿉니다.
+// 보여 줄 글자로 견주면, 빈 메모에 "없음"이라고 적은 것처럼 글자가 같아지는 변경이 빠집니다.
 export function changes(before: LedgerLog, after: LedgerLog): { label: string; before: string; after: string }[] {
-  const fields: [string, (log: LedgerLog) => string][] = [
-    ["날짜", (log) => shortDate(log.occurredOn, true)], ["구분", (log) => kindLabel[log.kind]], ["내용", (log) => log.title],
-    ["금액", (log) => won(log.amount)], ["메모", (log) => log.memo || "없음"],
+  const fields: [string, keyof LedgerInput, (log: LedgerLog) => string][] = [
+    ["날짜", "occurredOn", (log) => shortDate(log.occurredOn, true)], ["구분", "kind", (log) => kindLabel[log.kind]],
+    ["내용", "title", (log) => log.title], ["금액", "amount", (log) => won(log.amount)], ["메모", "memo", (log) => log.memo || "(비어 있음)"],
   ];
-  return fields.map(([label, read]) => ({ label, before: read(before), after: read(after) })).filter((change) => change.before !== change.after);
+  return fields.filter(([, key]) => before[key] !== after[key]).map(([label, , show]) => ({ label, before: show(before), after: show(after) }));
 }
 
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

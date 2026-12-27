@@ -29,9 +29,17 @@ test("고친 기록에서는 달라진 칸만 전과 후로 고른다", () => {
     { label: "날짜", before: "2026. 4. 10.", after: "2026. 4. 11." },
     { label: "구분", before: "지출", after: "수입" },
     { label: "금액", before: "45,000원", after: "54,000원" },
-    { label: "메모", before: "없음", after: "영수증 있음" },
+    { label: "메모", before: "(비어 있음)", after: "영수증 있음" },
   ]);
   expect(changes(before, { ...before, action: "UPDATE", title: "악보 제본" })).toEqual([{ label: "내용", before: "악보 인쇄", after: "악보 제본" }]);
+});
+
+// 보여 주는 글자가 같다고 빼면, 고친 기록에 이유만 있고 바뀐 칸이 없어집니다.
+test("빈 메모에 없음이라고 적은 것도 바뀐 칸으로 고른다", () => {
+  const before: LedgerLog = { action: "CREATE", occurredOn: "2026-04-10", kind: "EXPENSE", title: "악보 인쇄", amount: 45000, memo: "",
+    reason: null, actor: "김총무", at: "2026-04-10T03:00:00Z" };
+  expect(changes(before, { ...before, action: "UPDATE", memo: "없음" })).toEqual([{ label: "메모", before: "(비어 있음)", after: "없음" }]);
+  expect(changes({ ...before, memo: "없음" }, { ...before, action: "UPDATE", memo: "" })).toEqual([{ label: "메모", before: "없음", after: "(비어 있음)" }]);
 });
 
 test("해를 고르지 않으면 올해를 서버가 정하고, 고르면 그 해를 묻는다", async () => {

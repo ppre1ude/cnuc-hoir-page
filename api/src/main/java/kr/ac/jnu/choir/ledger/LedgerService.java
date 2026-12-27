@@ -16,6 +16,7 @@ import kr.ac.jnu.choir.member.Member;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 // 회비 사용 내역입니다. 줄을 쓰고 고치고 지울 때마다 기록을 한 줄 남기고, 지운 줄은 목록에 남긴 채 합계에서만 뺍니다.
@@ -38,7 +39,9 @@ public class LedgerService {
 
     // 잔액은 모든 해의 합이고, 수입과 지출 합계와 줄 목록은 고른 해의 것입니다. 해를 고르지 않으면 한국 시간의 올해입니다.
     // ponytail: 한 해의 줄을 모두 보냅니다. 한 해에 수백 줄을 넘기면 달마다 나눠 받습니다.
-    @Transactional(readOnly = true)
+    // 문장 셋이 같은 순간의 장부를 읽게 합니다. 기본 격리 수준에서는 문장마다 따로 읽어, 읽는 사이에 들어온 줄이
+    // 목록과 수입 합계에는 있고 잔액에는 없는 응답이 나갑니다.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Ledger year(Integer requested) {
         int thisYear = thisYear();
         int year = requested == null ? thisYear : requested;
