@@ -77,17 +77,9 @@ test("운영진 초대부터 출석 정정 반영까지 실제 서비스 흐름"
     await page.goto("/dashboard");
     const calendar = page.getByRole("region", { name: "일정 달력" });
     const targetMonth = `${eventYear}년 ${eventMonth}월`;
-    const currentMonth = await calendar.locator("h2").innerText();
-    if (currentMonth !== targetMonth) {
-      const match = currentMonth.match(/^(\d+)년 (\d+)월$/);
-      expect(match).not.toBeNull();
-      const shown = Number(match![1]) * 12 + Number(match![2]);
-      const target = Number(eventYear) * 12 + Number(eventMonth);
-      expect(Math.abs(shown - target)).toBe(1);
-      const direction = shown < target ? "다음 달" : "이전 달";
-      await calendar.getByRole("button", { name: direction }).click();
-      await expect(calendar.locator("h2")).toHaveText(targetMonth);
-    }
+    // 홈은 처음 열면 다가오는 첫 일정의 달로 달력을 스스로 옮깁니다. 월말에 돌려 일정이 다음 달이어도 직접 넘기지 않고 기다립니다.
+    // 직접 넘기면 달력이 옮겨 가는 것과 겹쳐 한 달을 더 넘길 수 있습니다.
+    await expect(calendar.locator("h2")).toHaveText(targetMonth);
     await calendar.getByRole("button", { name: new RegExp(`^${targetMonth} ${Number(eventDay)}일`) }).click();
     await calendar.getByRole("button", { name: eventTitle, exact: true }).click();
     const detail = page.getByRole("region", { name: "선택한 일정" });
