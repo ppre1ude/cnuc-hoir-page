@@ -233,3 +233,60 @@ test("비품을 고쳐 저장하면 초점이 그 비품의 고치기 버튼으�
   expect(await screen.findByText("비품을 고쳤습니다.")).toBeInTheDocument();
   await waitFor(() => expect(row("보면대").getByRole("button", { name: "보면대 고치기" })).toHaveFocus());
 });
+
+// 새 비품 폼과 고치는 폼은 함께 열 수 있습니다. 둘의 저장이 겹치면, 먼저 끝난 폼이 잠금을 풀어 다른 비품의 고치기를 열 수 있게 되고,
+// 나중에 끝난 저장이 그 폼을 닫아 쓰던 내용이 사라집니다. 그래서 한 번에 한 폼만 저장합니다.
+test("고치는 폼의 저장을 기다리는 동안에는 새 비품을 저장할 수 없다", async () => {
+  let finish: (value: SupplyItem) => void = () => {};
+  api.updateSupply.mockReturnValue(new Promise<SupplyItem>((resolve) => { finish = resolve; }));
+  render(<SuppliesPage manage />);
+  await screen.findByRole("list", { name: "비품 목록" });
+  fireEvent.click(screen.getByRole("button", { name: "비품 더하기" }));
+  const add = within(screen.getByRole("form", { name: "새 비품" }));
+  fireEvent.change(add.getByLabelText("이름"), { target: { value: "피치파이프" } });
+  expect(add.getByRole("button", { name: "저장" })).toBeEnabled();
+  fireEvent.click(row("보면대").getByRole("button", { name: "보면대 고치기" }));
+  const edit = within(screen.getByRole("form", { name: "보면대 고치기" }));
+  fireEvent.change(edit.getByLabelText("수량"), { target: { value: "12" } });
+  fireEvent.click(edit.getByRole("button", { name: "저장" }));
+  await waitFor(() => expect(api.updateSupply).toHaveBeenCalled());
+
+  expect(add.getByRole("button", { name: "저장" })).toBeDisabled();
+  // 칸에서 Enter를 쳐 버튼 없이 내는 길도 막힙니다.
+  fireEvent.submit(screen.getByRole("form", { name: "새 비품" }));
+  expect(api.createSupply).not.toHaveBeenCalled();
+  expect(row("튜너").getByRole("button", { name: "튜너 고치기" })).toBeDisabled();
+
+  await act(async () => { finish(items()[0]); });
+  expect(await screen.findByText("비품을 고쳤습니다.")).toBeInTheDocument();
+  expect(add.getByLabelText("이름")).toHaveValue("피치파이프");
+  await waitFor(() => expect(add.getByRole("button", { name: "저장" })).toBeEnabled());
+});
+
+test("새 비품의 저장을 기다리는 동안에는 고치는 폼을 저장할 수 없다", async () => {
+  let fail: (reason: unknown) => void = () => {};
+  api.createSupply.mockReturnValue(new Promise<SupplyItem>((_, reject) => { fail = reject; }));
+  render(<SuppliesPage manage />);
+  await screen.findByRole("list", { name: "비품 목록" });
+  fireEvent.click(row("보면대").getByRole("button", { name: "보면대 고치기" }));
+  const edit = within(screen.getByRole("form", { name: "보면대 고치기" }));
+  fireEvent.change(edit.getByLabelText("수량"), { target: { value: "12" } });
+  expect(edit.getByRole("button", { name: "저장" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "비품 더하기" }));
+  const add = within(screen.getByRole("form", { name: "새 비품" }));
+  fireEvent.change(add.getByLabelText("이름"), { target: { value: "피치파이프" } });
+  fireEvent.click(add.getByRole("button", { name: "저장" }));
+  await waitFor(() => expect(api.createSupply).toHaveBeenCalled());
+
+  expect(edit.getByRole("button", { name: "저장" })).toBeDisabled();
+  fireEvent.submit(screen.getByRole("form", { name: "보면대 고치기" }));
+  expect(api.updateSupply).not.toHaveBeenCalled();
+  expect(row("튜너").getByRole("button", { name: "튜너 고치기" })).toBeDisabled();
+
+  // 새 비품의 저장이 실패해도 고치던 폼은 그대로 남아 다시 저장할 수 있습니다.
+  await act(async () => { fail(new ApiRequestError(400, "INVALID_REQUEST", "입력 내용을 확인해 주세요.")); });
+  expect(await add.findByRole("alert")).toHaveTextContent("입력 내용을 확인해 주세요.");
+  expect(edit.getByLabelText("수량")).toHaveValue(12);
+  expect(edit.getByRole("button", { name: "저장" })).toBeEnabled();
+  expect(row("튜너").getByRole("button", { name: "튜너 고치기" })).toBeEnabled();
+});

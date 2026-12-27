@@ -15,9 +15,10 @@ const isStale = (caught: unknown): caught is ApiRequestError => caught instanceo
 
 // 새 내역 쓰기와 고치기가 함께 쓰는 폼입니다. 고칠 때는 이유를 적어야 저장할 수 있고, 같은 해 안에서만 날짜를 바꿉니다.
 // onPending은 저장을 기다리는 동안을 알립니다. 그동안 다른 줄의 폼이 열려 이 폼이 닫히면 저장 결과를 보여 줄 곳이 없어집니다.
-export function LedgerEntryForm({ entry, onSaved, onStale, onPending, onCancel }: {
-  entry?: LedgerEntry; onSaved: (message: string, saved: LedgerEntry) => void; onStale?: (message: string) => void;
-  onPending?: (pending: boolean) => void; onCancel: () => void;
+// locked는 다른 폼이 저장을 기다리는 동안입니다. 그동안에는 이 폼을 저장할 수 없습니다. 한 번에 한 폼만 저장합니다.
+export function LedgerEntryForm({ entry, locked, onSaved, onStale, onPending, onCancel }: {
+  entry?: LedgerEntry; locked: boolean; onSaved: (message: string, saved: LedgerEntry) => void; onStale?: (message: string) => void;
+  onPending: (pending: boolean) => void; onCancel: () => void;
 }) {
   // 폼은 연 순간의 값을 담고 있습니다. 열어 둔 사이 표가 새로 와 이 줄의 판이 올라가도, 이 폼이 본 판을 보내야
   // 서버가 낡은 값으로 덮어쓰는 것을 막습니다.
@@ -33,7 +34,7 @@ export function LedgerEntryForm({ entry, onSaved, onStale, onPending, onCancel }
   const amount = parseAmount(amountText);
   const id = entry ? `ledger-${entry.id}` : "ledger-new";
   const year = entry?.occurredOn.slice(0, 4);
-  const disabled = busy || !occurredOn || !title.trim() || amount === null || (entry !== undefined && !reason.trim());
+  const disabled = busy || locked || !occurredOn || !title.trim() || amount === null || (entry !== undefined && !reason.trim());
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -41,7 +42,7 @@ export function LedgerEntryForm({ entry, onSaved, onStale, onPending, onCancel }
     const input = { occurredOn, kind, title: title.trim(), amount, memo: memo.trim() };
     setBusy(true);
     setError("");
-    onPending?.(true);
+    onPending(true);
     try {
       const saved = entry ? await updateLedgerEntry(entry.id, input, reason.trim(), seenVersion) : await createLedgerEntry(input);
       onSaved(entry ? "내역을 고쳤습니다." : "내역을 적었습니다.", saved);
@@ -50,7 +51,7 @@ export function LedgerEntryForm({ entry, onSaved, onStale, onPending, onCancel }
       setError(failure(caught, "내역을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."));
       setBusy(false);
     } finally {
-      onPending?.(false);
+      onPending(false);
     }
   }
 
@@ -90,9 +91,9 @@ export function LedgerEntryForm({ entry, onSaved, onStale, onPending, onCancel }
 }
 
 // 지울 때도 이유를 받습니다. 지운 줄은 목록에 남고 합계에서만 빠집니다.
-export function LedgerDeleteForm({ entry, onDeleted, onStale, onPending, onCancel }: {
-  entry: LedgerEntry; onDeleted: (message: string) => void; onStale: (message: string) => void; onPending: (pending: boolean) => void;
-  onCancel: () => void;
+export function LedgerDeleteForm({ entry, locked, onDeleted, onStale, onPending, onCancel }: {
+  entry: LedgerEntry; locked: boolean; onDeleted: (message: string) => void; onStale: (message: string) => void;
+  onPending: (pending: boolean) => void; onCancel: () => void;
 }) {
   // 지우겠다고 한 것은 폼을 연 순간에 본 줄입니다. 그 뒤에 줄이 바뀌었으면 서버가 받지 않게, 그때 본 판을 보냅니다.
   const [seenVersion] = useState(entry.version);
@@ -102,7 +103,7 @@ export function LedgerDeleteForm({ entry, onDeleted, onStale, onPending, onCance
 
   async function remove(event: FormEvent) {
     event.preventDefault();
-    if (busy || !reason.trim()) return;
+    if (busy || locked || !reason.trim()) return;
     setBusy(true);
     setError("");
     onPending(true);
@@ -125,7 +126,7 @@ export function LedgerDeleteForm({ entry, onDeleted, onStale, onPending, onCance
     </Field>
     {error && <Feedback tone="error">{error}</Feedback>}
     <div className={ui.actions}>
-      <Button variant="danger" type="submit" disabled={busy || !reason.trim()}>지우기</Button>
+      <Button variant="danger" type="submit" disabled={busy || locked || !reason.trim()}>지우기</Button>
       <Button disabled={busy} onClick={onCancel}>취소</Button>
     </div>
   </Form>;

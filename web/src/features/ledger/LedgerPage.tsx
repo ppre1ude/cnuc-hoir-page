@@ -35,6 +35,9 @@ export function LedgerPage({ manage = false }: { manage?: boolean }) {
   // 기다리던 폼이 닫혀, 먼저 보낸 저장이 끝나면서 나중에 연 폼을 닫거나 실패한 것을 알릴 곳이 없어집니다.
   const [writing, setWriting] = useState(false);
   const locked = refreshing || writing;
+  // 새 내역 폼이 저장을 기다리는 동안입니다. 새 내역 폼과 줄의 폼은 함께 열 수 있지만 저장은 한 번에 한 폼만 합니다.
+  // 둘이 겹치면, 다른 해에 적힌 새 내역이 표를 그 해로 옮기면서 저장을 기다리던 줄의 폼이 사라져 그 저장이 실패해도 보이지 않습니다.
+  const [creating, setCreating] = useState(false);
   const focusAfter = useRef<string | null>(null);
   const key = String(year);
 
@@ -94,7 +97,7 @@ export function LedgerPage({ manage = false }: { manage?: boolean }) {
     {done && <Feedback>{done}</Feedback>}
     {stale && <Feedback tone="error">{stale}</Feedback>}
     {adding && <Panel className={styles.newEntry}>
-      <LedgerEntryForm onSaved={(message, entry) => { setAdding(false); saved(ADD_BUTTON)(message, entry); }}
+      <LedgerEntryForm locked={writing} onPending={setCreating} onSaved={(message, entry) => { setAdding(false); saved(ADD_BUTTON)(message, entry); }}
         onCancel={() => { focusAfter.current = ADD_BUTTON; setAdding(false); }} />
     </Panel>}
     {loaded && <div className={styles.year}>
@@ -151,10 +154,10 @@ export function LedgerPage({ manage = false }: { manage?: boolean }) {
             </tr>
             {(showHistory || mode) && <tr className={styles.detail}><td colSpan={4}>
               {showHistory && <LedgerHistory entry={entry} />}
-              {mode === "edit" && <LedgerEntryForm entry={entry} onPending={setWriting}
+              {mode === "edit" && <LedgerEntryForm entry={entry} locked={creating} onPending={setWriting}
                 onSaved={(message, changed) => { setForm(null); saved(rowButton(entry.id, "edit"))(message, changed); }}
                 onStale={outdated(rowButton(entry.id, "edit"))} onCancel={() => closeForm(rowButton(entry.id, "edit"))} />}
-              {mode === "delete" && <LedgerDeleteForm entry={entry} onPending={setWriting}
+              {mode === "delete" && <LedgerDeleteForm entry={entry} locked={creating} onPending={setWriting}
                 onDeleted={(message) => { setForm(null); saved(ADD_BUTTON)(message); }}
                 onStale={outdated(rowButton(entry.id, "delete"))} onCancel={() => closeForm(rowButton(entry.id, "delete"))} />}
             </td></tr>}

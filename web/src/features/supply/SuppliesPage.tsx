@@ -28,8 +28,11 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
   const [editing, setEditing] = useState<number | null>(null);
   // 폼이 저장을 기다리는 동안에도 목록의 버튼을 잠급니다. 그사이 다른 비품의 고치기를 열면 기다리던 폼이 닫혀,
   // 먼저 보낸 저장이 끝나면서 나중에 연 폼을 닫거나 실패한 것을 알릴 곳이 없어집니다.
+  // saving은 고치는 폼, creating은 새 비품 폼이 기다리는 동안입니다. 두 폼은 함께 열 수 있지만 저장은 한 번에 한 폼만 합니다.
+  // 둘이 겹치면 먼저 끝난 폼이 잠금을 풀어 버립니다.
   const [saving, setSaving] = useState(false);
-  const locked = busy || saving;
+  const [creating, setCreating] = useState(false);
+  const locked = busy || saving || creating;
   const focusAfter = useRef<string | null>(null);
 
   useEffect(() => {
@@ -84,7 +87,7 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
     {done && <Feedback>{done}</Feedback>}
     {error && <Feedback tone="error">{error}</Feedback>}
     {adding && <Panel className={styles.newItem}>
-      <SupplyItemForm onPending={setSaving} onSaved={(message) => { setAdding(false); saved(ADD_BUTTON)(message); }}
+      <SupplyItemForm locked={saving} onPending={setCreating} onSaved={(message) => { setAdding(false); saved(ADD_BUTTON)(message); }}
         onCancel={() => { focusAfter.current = ADD_BUTTON; setAdding(false); }} />
     </Panel>}
     {failed && <Feedback tone="error">비품 목록을 불러오지 못했습니다. <Button variant="secondary" onClick={() => { setFailed(false); setItems(null); setReload((count) => count + 1); }}>다시 시도</Button></Feedback>}
@@ -121,7 +124,7 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
           </>}
         </div>
         {manage && editing === item.id && <div className={styles.editForm}>
-          <SupplyItemForm item={item} onPending={setSaving} onSaved={(message) => { setEditing(null); saved(editButton(item.id))(message); }}
+          <SupplyItemForm item={item} locked={creating} onPending={setSaving} onSaved={(message) => { setEditing(null); saved(editButton(item.id))(message); }}
             onCancel={() => { focusAfter.current = editButton(item.id); setEditing(null); }} />
         </div>}
       </Row>;
@@ -130,8 +133,9 @@ export function SuppliesPage({ manage = false }: { manage?: boolean }) {
 }
 
 // 새 비품과 고치기가 함께 쓰는 폼입니다. onPending은 저장을 기다리는 동안을 알립니다.
-function SupplyItemForm({ item, onSaved, onPending, onCancel }: {
-  item?: SupplyItem; onSaved: (message: string) => void; onPending: (pending: boolean) => void; onCancel: () => void;
+// locked는 다른 폼이 저장을 기다리는 동안입니다. 그동안에는 이 폼을 저장할 수 없습니다.
+function SupplyItemForm({ item, locked, onSaved, onPending, onCancel }: {
+  item?: SupplyItem; locked: boolean; onSaved: (message: string) => void; onPending: (pending: boolean) => void; onCancel: () => void;
 }) {
   const [name, setName] = useState(item?.name ?? "");
   const [quantityText, setQuantityText] = useState(item ? String(item.quantity) : "1");
@@ -140,7 +144,7 @@ function SupplyItemForm({ item, onSaved, onPending, onCancel }: {
   const [error, setError] = useState("");
   const quantity = parseQuantity(quantityText);
   const id = item ? `supply-${item.id}` : "supply-new";
-  const disabled = busy || !name.trim() || quantity === null;
+  const disabled = busy || locked || !name.trim() || quantity === null;
 
   async function save(event: FormEvent) {
     event.preventDefault();

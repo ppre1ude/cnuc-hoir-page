@@ -427,3 +427,68 @@ test("저장한 뒤에도 초점이 그 줄의 고치기 버튼으로 돌아간�
   expect(await screen.findByText("내역을 고쳤습니다.")).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole("button", { name: "악보 인쇄 고치기" })).toHaveFocus());
 });
+
+// 새 내역 폼과 줄의 폼은 함께 열 수 있습니다. 둘의 저장이 겹치면, 다른 해에 적힌 새 내역이 표를 그 해로 옮기면서
+// 저장을 기다리던 줄의 폼이 사라지고, 그 저장이 실패해도 보이지 않습니다. 그래서 한 번에 한 폼만 저장합니다.
+test("줄의 저장을 기다리는 동안에는 새 내역을 저장할 수 없다", async () => {
+  let fail: (reason: unknown) => void = () => {};
+  api.updateLedgerEntry.mockReturnValue(new Promise<LedgerEntry>((_, reject) => { fail = reject; }));
+  render(<LedgerPage manage />);
+  fireEvent.click(await screen.findByRole("button", { name: "내역 쓰기" }));
+  const add = within(screen.getByRole("form", { name: "새 내역" }));
+  fireEvent.change(add.getByLabelText("날짜"), { target: { value: "2025-12-31" } });
+  fireEvent.change(add.getByLabelText("내용"), { target: { value: "이월" } });
+  fireEvent.change(add.getByLabelText("금액"), { target: { value: "100000" } });
+  expect(add.getByRole("button", { name: "저장" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "악보 인쇄 고치기" }));
+  const edit = within(screen.getByRole("form", { name: "악보 인쇄 고치기" }));
+  fireEvent.change(edit.getByLabelText("금액"), { target: { value: "54000" } });
+  fireEvent.change(edit.getByLabelText("고친 이유"), { target: { value: "제본비 추가" } });
+  fireEvent.click(edit.getByRole("button", { name: "저장" }));
+  await waitFor(() => expect(api.updateLedgerEntry).toHaveBeenCalled());
+
+  expect(add.getByRole("button", { name: "저장" })).toBeDisabled();
+  // 칸에서 Enter를 쳐 버튼 없이 내는 길도 막힙니다.
+  fireEvent.submit(screen.getByRole("form", { name: "새 내역" }));
+  expect(api.createLedgerEntry).not.toHaveBeenCalled();
+
+  // 줄의 저장이 실패하면 그 폼에 이유가 보이고, 쓰던 새 내역은 그대로 남아 다시 저장할 수 있습니다.
+  await act(async () => { fail(new ApiRequestError(400, "LEDGER_ENTRY_UNCHANGED", "바뀐 내용이 없습니다.")); });
+  expect(await edit.findByRole("alert")).toHaveTextContent("바뀐 내용이 없습니다.");
+  expect(screen.getByRole("table", { name: "2026년 회비 내역" })).toBeInTheDocument();
+  expect(add.getByLabelText("내용")).toHaveValue("이월");
+  expect(add.getByRole("button", { name: "저장" })).toBeEnabled();
+});
+
+test("새 내역의 저장을 기다리는 동안에는 줄의 폼으로 고치거나 지울 수 없다", async () => {
+  let finish: (saved: LedgerEntry) => void = () => {};
+  api.createLedgerEntry.mockReturnValue(new Promise<LedgerEntry>((resolve) => { finish = resolve; }));
+  render(<LedgerPage manage />);
+  fireEvent.click(await screen.findByRole("button", { name: "악보 인쇄 고치기" }));
+  const edit = within(screen.getByRole("form", { name: "악보 인쇄 고치기" }));
+  fireEvent.change(edit.getByLabelText("금액"), { target: { value: "54000" } });
+  fireEvent.change(edit.getByLabelText("고친 이유"), { target: { value: "제본비 추가" } });
+  expect(edit.getByRole("button", { name: "저장" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "내역 쓰기" }));
+  const add = within(screen.getByRole("form", { name: "새 내역" }));
+  fireEvent.change(add.getByLabelText("내용"), { target: { value: "간식" } });
+  fireEvent.change(add.getByLabelText("금액"), { target: { value: "12000" } });
+  fireEvent.click(add.getByRole("button", { name: "저장" }));
+  await waitFor(() => expect(api.createLedgerEntry).toHaveBeenCalled());
+
+  expect(edit.getByRole("button", { name: "저장" })).toBeDisabled();
+  fireEvent.submit(screen.getByRole("form", { name: "악보 인쇄 고치기" }));
+  expect(api.updateLedgerEntry).not.toHaveBeenCalled();
+  // 지우는 폼으로 바꿔도 마찬가지입니다.
+  fireEvent.click(screen.getByRole("button", { name: "1학기 회비 지우기" }));
+  const remove = within(screen.getByRole("form", { name: "1학기 회비 지우기" }));
+  fireEvent.change(remove.getByLabelText("지우는 이유"), { target: { value: "두 번 적었습니다" } });
+  expect(remove.getByRole("button", { name: "지우기" })).toBeDisabled();
+  fireEvent.submit(screen.getByRole("form", { name: "1학기 회비 지우기" }));
+  expect(api.deleteLedgerEntry).not.toHaveBeenCalled();
+
+  await act(async () => { finish(entry(3, { title: "간식", amount: 12000 })); });
+  expect(await screen.findByText("내역을 적었습니다.")).toBeInTheDocument();
+  await waitFor(() => expect(remove.getByRole("button", { name: "지우기" })).toBeEnabled());
+  expect(remove.getByLabelText("지우는 이유")).toHaveValue("두 번 적었습니다");
+});
